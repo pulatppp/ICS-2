@@ -1,0 +1,1032 @@
+---
+title: "ICS | COSO Ички Назорат Тизими"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: scroll
+    theme:
+      version: 4
+      bg: "#F4F6F9"
+      fg: "#1E293B"
+      primary: "#0F172A"
+      secondary: "#3B82F6"
+      base_font:
+        google: Inter
+---
+
+```{r setup1, include=FALSE}
+library(flexdashboard)
+library(readxl)
+library(dplyr)
+library(tidyr)
+library(plotly)
+library(DT)
+
+file_path <- "ICS.xlsx"
+sheets <- excel_sheets(file_path)
+
+find_sheet <- function(pattern) {
+  for (s in sheets) {
+    df_tmp <- suppressMessages(read_excel(file_path, sheet = s, n_max = 15, col_names = FALSE))
+    if (any(grepl(pattern, as.matrix(df_tmp), ignore.case = TRUE), na.rm = TRUE)) return(s)
+  }
+  return(NULL)
+}
+
+read_clean <- function(sheet_name, key_col) {
+  raw <- suppressMessages(read_excel(file_path, sheet = sheet_name, col_names = FALSE))
+  hdr <- head(which(apply(raw, 1, function(r) any(grepl(key_col, r, ignore.case = TRUE)))), 1)
+  df <- suppressMessages(read_excel(file_path, sheet = sheet_name, skip = hdr - 1))
+  first_col <- suppressWarnings(as.numeric(pull(df, 1)))
+  df %>% mutate(TR_NUM = first_col) %>% filter(!is.na(TR_NUM))
+}
+
+to_f <- function(x) {
+  v <- trimws(as.character(x))
+  u <- unique(v[!is.na(v)])
+  nums <- suppressWarnings(as.numeric(u))
+  if (length(u) > 0 && all(!is.na(nums))) {
+    u <- u[order(nums)]
+  } else {
+    u <- sort(u)
+  }
+  factor(v, levels = u)
+}
+
+sh_proc <- find_sheet("Функция тури")
+raw_proc <- read_clean(sh_proc, "Функция тури")
+df_proc <- tibble(
+  TR = to_f(pull(raw_proc, TR_NUM)),
+  Vazifa = to_f(pull(raw_proc, 2)),
+  Funksiya = to_f(pull(raw_proc, 3)),
+  Qism = to_f(pull(raw_proc, 4)),
+  Jarayon = to_f(pull(raw_proc, 5)),
+  Masul = to_f(pull(raw_proc, 6)),
+  Turi = to_f(pull(raw_proc, 7)),
+  Ichki_Hujjat = to_f(pull(raw_proc, 8)),
+  NHH = to_f(pull(raw_proc, 9)),
+  Qonun = to_f(pull(raw_proc, 10)),
+  Hisobdorlik = to_f(pull(raw_proc, 11))
+)
+
+sh_time <- find_sheet("1-ходим учун вақт сарфи")
+raw_time <- read_clean(sh_time, "1-ходим учун вақт сарфи")
+emp_cols <- grep("-ходим учун вақт сарфи", names(raw_time), value = TRUE)
+
+df_time_num <- tibble(
+  TR = pull(raw_time, TR_NUM),
+  Vazifa = trimws(as.character(pull(raw_time, 2))),
+  Funksiya = trimws(as.character(pull(raw_time, 3))),
+  Soat = suppressWarnings(as.numeric(pull(raw_time, 8)))
+)
+```
+```{r setup1b, include=FALSE}
+df_time <- tibble(
+  TR = to_f(pull(raw_time, TR_NUM)),
+  Vazifa = to_f(pull(raw_time, 2)),
+  Funksiya = to_f(pull(raw_time, 3)),
+  Jarayon = to_f(pull(raw_time, 5)),
+  Birlik = to_f(suppressWarnings(as.numeric(pull(raw_time, 6)))),
+  Takror = to_f(suppressWarnings(as.numeric(pull(raw_time, 7)))),
+  Soat = to_f(suppressWarnings(as.numeric(pull(raw_time, 8))))
+) %>%
+  left_join(df_proc %>% select(TR, Masul, Turi), by = "TR") %>%
+  select(TR, Vazifa, Funksiya, Masul, Turi, Jarayon, Birlik, Takror, Soat) %>%
+  bind_cols(raw_time %>% select(all_of(emp_cols)) %>% mutate(across(everything(), ~to_f(suppressWarnings(as.numeric(.))))))
+
+emp_totals <- raw_time %>%
+  select(all_of(emp_cols)) %>%
+  mutate(across(everything(), as.numeric)) %>%
+  summarise(across(everything(), sum, na.rm = TRUE)) %>%
+  unlist()
+
+emp_daily <- round(emp_totals / 220, 2)
+emp_colors <- ifelse(emp_daily > 8, "#DC2626", "#D97706")
+
+emp_headers <- paste0(
+  emp_cols, 
+  ' <span style="color:', emp_colors, '; font-weight:800;">(', 
+  sprintf("%.2f", emp_daily), 
+  ')</span>'
+)
+time_colnames <- c("№", "Вазифа", "Функция", "Масъул", "Тури", "Жараён", "Бирлик вақт", "Такрорланиш", "Жами соат", emp_headers)
+
+df_emp <- raw_time %>%
+  select(all_of(emp_cols)) %>%
+  mutate(across(everything(), as.numeric)) %>%
+  summarise(across(everything(), sum, na.rm = TRUE)) %>%
+  pivot_longer(everything(), names_to = "Xodim", values_to = "Soat") %>%
+  mutate(
+    Xodim = gsub(" учун вақт сарфи", "", Xodim),
+    Kunlik_Soat = round(Soat / 220, 2),
+    Norma = 8.0,
+    Holat = ifelse(Kunlik_Soat > 8.4, "Ортиқча юклама", ifelse(Kunlik_Soat < 7.2, "Кам юклама", "Меъёрда")),
+    Rang = ifelse(Kunlik_Soat > 8.4, "#EF4444", ifelse(Kunlik_Soat < 7.2, "#F59E0B", "#10B981"))
+  )
+
+vf_hier <- df_time_num %>%
+  filter(!is.na(Vazifa) & Vazifa != "") %>%
+  group_by(Vazifa, Funksiya) %>%
+  summarise(F_Soat = round(sum(Soat, na.rm = TRUE)), .groups = "drop") %>%
+  group_by(Vazifa) %>%
+  mutate(V_Soat = sum(F_Soat, na.rm = TRUE)) %>%
+  ungroup() %>%
+  arrange(desc(V_Soat), desc(F_Soat))
+
+sh_risk <- find_sheet("Хавф тоифаси коди")
+raw_risk <- read_clean(sh_risk, "Хавф тоифаси коди")
+df_risk <- tibble(
+  TR = to_f(pull(raw_risk, TR_NUM)),
+  Toifa = to_f(pull(raw_risk, 4)),
+  Xavf = to_f(pull(raw_risk, 8)),
+  Ball = round(suppressWarnings(as.numeric(pull(raw_risk, 10))), 2),
+  Baho = factor(trimws(as.character(pull(raw_risk, 11))), levels = c("Юқори", "Ўрта", "Паст")),
+  Tasir = round(suppressWarnings(as.numeric(pull(raw_risk, 12))), 2),
+  Ehtimol = round(suppressWarnings(as.numeric(pull(raw_risk, 13))), 2)
+) %>%
+  left_join(df_proc %>% select(TR, Vazifa, Funksiya, Masul, Turi, Jarayon), by = "TR")
+```
+```{r setup2, include=FALSE}
+df_risk_full <- tibble(
+  TR = to_f(pull(raw_risk, TR_NUM)),
+  Xavf_Turi = to_f(pull(raw_risk, 2)),
+  Turi_Kod = to_f(pull(raw_risk, 3)),
+  Toifa = to_f(pull(raw_risk, 4)),
+  Toifa_Kod = to_f(pull(raw_risk, 5)),
+  Tashkiliy_Kod = to_f(pull(raw_risk, 6)),
+  Xavf_Raqam = to_f(pull(raw_risk, 7)),
+  Xavf = to_f(pull(raw_risk, 8)),
+  Egasi = to_f(pull(raw_risk, 9)),
+  Ball = round(suppressWarnings(as.numeric(pull(raw_risk, 10))), 2),
+  Baho = factor(trimws(as.character(pull(raw_risk, 11))), levels = c("Юқори", "Ўрта", "Паст")),
+  Tasir = round(suppressWarnings(as.numeric(pull(raw_risk, 12))), 2),
+  Ehtimol = round(suppressWarnings(as.numeric(pull(raw_risk, 13))), 2),
+  M1_Nazorat = to_f(pull(raw_risk, 14)),
+  W1 = round(suppressWarnings(as.numeric(pull(raw_risk, 15))), 2),
+  M2_Avtomat = to_f(pull(raw_risk, 16)),
+  W2 = round(suppressWarnings(as.numeric(pull(raw_risk, 17))), 2),
+  M3_NHH = to_f(pull(raw_risk, 18)),
+  W3 = round(suppressWarnings(as.numeric(pull(raw_risk, 19))), 2),
+  M4_Takror = to_f(pull(raw_risk, 20)),
+  W4 = round(suppressWarnings(as.numeric(pull(raw_risk, 21))), 2),
+  M5_Chora = to_f(pull(raw_risk, 22)),
+  W5 = round(suppressWarnings(as.numeric(pull(raw_risk, 23))), 2),
+  M6_Otkazish = to_f(pull(raw_risk, 24)),
+  W6 = round(suppressWarnings(as.numeric(pull(raw_risk, 25))), 2)
+)
+
+sh_act <- find_sheet("Чора-тадбир номи")
+raw_act <- read_clean(sh_act, "Чора-тадбир номи")
+df_act <- tibble(
+  TR = to_f(pull(raw_act, TR_NUM)),
+  Chora = trimws(as.character(pull(raw_act, 3))),
+  Mexanizm_279 = trimws(as.character(pull(raw_act, 4))),
+  Muddat = trimws(as.character(pull(raw_act, 5))),
+  Masul_279 = trimws(as.character(pull(raw_act, 6))),
+  Izoh = trimws(as.character(pull(raw_act, 7)))
+)
+
+sh_ctrl <- find_sheet("Назорат механизми номи")
+raw_ctrl <- read_clean(sh_ctrl, "Назорат механизми номи")
+df_ctrl <- tibble(
+  TR = to_f(pull(raw_ctrl, TR_NUM)),
+  Mexanizm = to_f(pull(raw_ctrl, 2)),
+  Mohiyat = to_f(pull(raw_ctrl, 3)),
+  Xavflar = to_f(pull(raw_ctrl, 4))
+)
+
+ctrl_lookup <- sapply(pull(raw_risk, TR_NUM), function(id) {
+  matched <- df_ctrl %>%
+    filter(grepl(paste0("(^|,\\s*)", id, "(\\s*,|\x24)"), as.character(Xavflar))) %>%
+    pull(Mexanizm) %>%
+    as.character()
+  if (length(matched) == 0) return("Жорий ички назорат")
+  paste(matched, collapse = "; ")
+})
+
+df_reg279 <- tibble(
+  TR = to_f(pull(raw_risk, TR_NUM)),
+  Xavf_Kodi = to_f(paste0(
+    sprintf("%02d", suppressWarnings(as.numeric(pull(raw_risk, 3)))), "-",
+    trimws(as.character(pull(raw_risk, 5))), "-",
+    trimws(as.character(pull(raw_risk, 6))), "-",
+    sprintf("%03d", suppressWarnings(as.numeric(pull(raw_risk, 7))))
+  )),
+  Xavf_Turi = to_f(pull(raw_risk, 2)),
+  Toifa = to_f(pull(raw_risk, 4)),
+  Xavf_Tavsif = to_f(pull(raw_risk, 8)),
+  Tasir = to_f(round(suppressWarnings(as.numeric(pull(raw_risk, 12))), 2)),
+  Ehtimol = to_f(round(suppressWarnings(as.numeric(pull(raw_risk, 13))), 2)),
+  Ball = to_f(round(suppressWarnings(as.numeric(pull(raw_risk, 10))), 2)),
+  Daraja = factor(trimws(as.character(pull(raw_risk, 11))), levels = c("Юқори", "Ўрта", "Паст")),
+  Xavf_Egasi = to_f(pull(raw_risk, 9)),
+  Joriy_Nazorat = to_f(ctrl_lookup)
+) %>%
+  left_join(df_proc %>% select(TR, Vazifa, Funksiya, Jarayon), by = "TR") %>%
+  left_join(df_act, by = "TR") %>%
+  mutate(
+    Chora = to_f(ifelse(is.na(Chora) | Chora == "" | Chora == "NA", "Доимий мониторинг (Паст хавф)", Chora)),
+    Mexanizm_279 = to_f(ifelse(is.na(Mexanizm_279) | Mexanizm_279 == "" | Mexanizm_279 == "NA", "Амалдаги регламент асосида", Mexanizm_279)),
+    Muddat = to_f(ifelse(is.na(Muddat) | Muddat == "" | Muddat == "NA", "Доимий", Muddat)),
+    Masul_279 = to_f(ifelse(is.na(Masul_279) | Masul_279 == "" | Masul_279 == "NA", "Ички аудит хизмати", Masul_279))
+  ) %>%
+  select(TR, Xavf_Kodi, Vazifa, Funksiya, Jarayon, Xavf_Turi, Toifa, Xavf_Tavsif,
+         Tasir, Ehtimol, Ball, Daraja, Xavf_Egasi, Joriy_Nazorat, Chora, Mexanizm_279, Muddat, Masul_279)
+```
+```{r setup3, include=FALSE}
+
+df_coso_full <- tibble(
+  TR = to_f(1:17),
+  Komponent = factor(c(
+    rep("1. Назорат муҳити (Control Environment)", 5),
+    rep("2. Хавфларни баҳолаш (Risk Assessment)", 4),
+    rep("3. Назорат фаолияти (Control Activities)", 3),
+    rep("4. Ахборот ва коммуникация (Information & Communication)", 3),
+    rep("5. Мониторинг (Monitoring Activities)", 2)
+  ), levels = c(
+    "1. Назорат муҳити (Control Environment)",
+    "2. Хавфларни баҳолаш (Risk Assessment)",
+    "3. Назорат фаолияти (Control Activities)",
+    "4. Ахборот ва коммуникация (Information & Communication)",
+    "5. Мониторинг (Monitoring Activities)"
+  )),
+  Tamoyil = to_f(c(
+    "1-тамойил. Ҳалоллик ва одоб-ахлоқ қадриятларига содиқлик",
+    "2-тамойил. Назорат устидан бошқарув ва назорат мустақиллиги",
+    "3-тамойил. Ташкилий тузилма, ваколат ва ҳисобдорликни белгилаш",
+    "4-тамойил. Салоҳиятли кадрларни жалб этиш, ривожлантириш ва сақлаш",
+    "5-тамойил. Ички назорат учун шахсий жавобгарлик ва ҳисобдорлик",
+    "6-тамойил. Мақсад ва вазифаларни аниқ белгилаш",
+    "7-тамойил. Мақсадларга эришишга таъсир қилувчи хавфларни аниқлаш ва таҳлил қилиш",
+    "8-тамойил. Фирибгарлик ва коррупция хавфини баҳолаш",
+    "9-тамойил. Ички ва ташқи ўзгаришлар таъсирини аниқлаш ва баҳолаш",
+    "10-тамойил. Хавфларни камайтирувчи назорат механизмларини танлаш ва ривожлантириш",
+    "11-тамойил. Ахборот технологиялари устидан умумий назоратни йўлга қўйиш",
+    "12-тамойил. Сиёсат ва стандарт операцион тартиблар (SOP) орқали жорий этиш",
+    "13-тамойил. Сифатли ва ишончли маълумотларни олиш ва қўллаш",
+    "14-тамойил. Ички ахборот алмашинуви тизимини таъминлаш",
+    "15-тамойил. Ташқи манфаатдор томонлар билан коммуникация ўрнатиш",
+    "16-тамойил. Доимий ва даврий баҳолашларни (мониторинг) ўтказиш",
+    "17-тамойил. Камчиликларни ўз вақтида аниқлаш, етказиш ва бартараф этиш"
+  )),
+  Bajariladigan_Ishlar = c(
+    "• Раҳбарият томонидан «Юқоридан намуна» (Tone at the Top) тамойили асосида одоб-ахлоқ стандартларини жорий этиш;\n• Барча ходимлар ва контрагентлар учун Одоб-ахлоқ кодекси ҳамда манфаатлар тўқнашувини декларациялаш тизимини юритиш;\n• Одоб-ахлоқ меъёрлари бузилишини ўз вақтида аниқлаш, текшириш ва интизомий чоралар кўриш.",
+    "• Ички назорат тизими устидан стратегик назорат олиб борувчи Коллегиал орган (Аудит ва хавфлар қўмитаси) фаолиятини йўлга қўйиш;\n• Ижро этувчи раҳбарият ва назорат органларининг ваколатларини аниқ чегаралаш;\n• Ички аудит хизматининг функционал мустақиллигини таъминлаш ва бевосита биринчи раҳбарга ҳисобдорлигини ўрнатиш.",
+    "• «Уч ҳимоя чизиғи» (Three Lines Model: 1-операцион бошқарув, 2-назорат ва комплаенс, 3-ички аудит) моделини жорий этиш;\n• Барча бизнес-жараёнлар бўйича ваколатлар, қарор қабул қилиш ва ҳисобдорлик матрицасини (RACI) тасдиқлаш;\n• Ташкилий тузилмада манфаатлар тўқнашуви ва такрорланувчи функцияларни бартараф этиш.",
+    "• Ҳар бир лавозим учун малака ва компетенция стандартларини (Competency Framework) белгилаш;\n• Ходимларни очиқ танлов асосида ишга олиш, узлуксиз малакасини ошириш ва касбий сертификатлаш тизимини юритиш;\n• Асосий бошқарув лавозимлари учун кадрлар захираси (Succession Planning) ва ротация механизмини жорий этиш.",
+    "• Барча даражадаги раҳбар ва ходимларнинг ички назорат бўйича мажбуриятларини меҳнат шартномаси ва йўриқномаларда мустаҳкамлаш;\n• Фаолият самарадорлигини (KPI) ички назорат қоидаларига риоя этиш ва хавфларни бошқариш натижалари билан боғлаш;\n• Асоссиз босим ва ҳаддан ташқари юкламаларнинг (Burnout) олдини олиш мақсадида иш ҳажми ва ресурсларни мувозанатлаш.",
+    "• Операцион, молиявий (ҳисобот) ва комплаенс (қонунчиликка мувофиқлик) мақсадларини SMART мезонлари асосида белгилаш;\n• Барча бўлинмаларнинг йиллик иш режаларини ташкилотнинг стратегик мақсадлари билан каскадлаш (уйғунлаштириш);\n• Ҳар бир мақсад учун мақбул хавф даражаси (Risk Appetite) ва чегаравий меъёрларни (Risk Tolerance) ўрнатиш.",
+    "• Барча бизнес-жараёнлар кесимида ички ва ташқи хавфларни мунтазам идентификация қилиш;\n• Хавфларни таъсир кучи (Impact) ва юзага келиш эҳтимоли (Likelihood) мезонлари бўйича баҳолаш ва устуворлик даражасини аниқлаш;\n• Ҳар бир хавф бўйича бошқарув стратегиясини (қабул қилиш, камайтириш, ўтказиш ёки воз кечиш) белгилаш.",
+    "• Молиявий манипуляциялар, активларни талон-торож қилиш, коррупция ва ваколатни суиистеъмол қилиш хавфларини алоҳида баҳолаш;\n• Назоратни четлаб ўтиш (Management Override of Controls) эҳтимоли юқори бўлган нуқталарни таҳлил қилиш;\n• Харидлар, субсидиялар ва молиявий оқимларда фирибгарлик индикаторларини (Red Flags) жорий этиш.",
+    "• Ташқи муҳитдаги (қонунчилик, иқтисодий, технологик) ўзгаришларнинг ташкилот мақсадларига таъсирини таҳлил қилиш;\n• Янги бизнес-жараёнлар, ахборот тизимлари жорий этилганда ёки тузилма ўзгарганда хавфларни қайта баҳолаш;\n• Раҳбарият алмашинуви ва инқирозли ҳолатларда ички назорат тизимининг узлуксиз ишлашини (Business Continuity) таъминлаш.",
+    "• Превентив (олдини олувчи) ва детектив (аниқловчи) назорат механизмлари мувозанатини ўрнатиш;\n• Ваколатларни ажратиш (Segregation of Duties — SoD) ва «тўрт кўз» (Dual Control) тамойилларини барча транзакцияларга татбиқ этиш;\n• Моддий активларни жисмоний ҳимоялаш, инвентаризация қилиш ва бирламчи ҳужжатларни солиштириш (Reconciliation).",
+    "• Ахборот тизимларига кириш ҳуқуқларини бошқариш (Access Control) ва фойдаланувчилар ваколатларини мунтазам ревизия қилиш;\n• АТ тизимларини ишлаб чиқиш, ўзгартириш (Change Management) ва маълумотларни захиралаш (Backup & Recovery) устидан назорат ўрнатиш;\n• Транзакцияларни автоматик текшириш (Application Controls) ва ўчириб бўлмайдиган аудит журналини (Audit Trail) юритиш.",
+    "• Ички назорат сиёсатларини барча бизнес-жараёнлар учун аниқ Стандарт операцион тартиблар (SOP) кўринишида расмийлаштириш;\n• Назорат тартиб-таомилларининг ўз вақтида, тўлиқ ва тўғри бажарилиши учун жавобгар шахсларни белгилаш;\n• Сиёсат ва тартиб-қоидаларнинг долзарблигини йилига камида бир марта қайта кўриб чиқиш ва янгилаш.",
+    "• Бошқарув қарорлари учун ички ва ташқи манбалардан долзарб, аниқ, тўлиқ ва ишончли маълумотларни йиғиш тизимини яратиш;\n• Бирламчи операцион маълумотларни қайта ишлаш, сақлаш ва таҳлилий ҳисоботларга айлантириш сифатини назорат қилиш;\n• Ахборот хавфсизлиги, махфийлик (конфиденциаллик) ва шахсга доир маълумотлар ҳимоясини таъминлаш.",
+    "• Раҳбарият ва ходимлар ўртасида ички назорат мақсадлари ва мажбуриятлари бўйича узлуксиз ахборот алмашинувини йўлга қўйиш;\n• Коллегиал органларни (Аудит қўмитаси) хавфлар ва назорат тизими ҳолати тўғрисида мунтазам хабардор қилиш;\n• Қонунбузилиш ва одоб-ахлоқ бузилиши ҳақида аноним хабар бериш (Whistleblowing) ишонч каналларини ишга тушириш.",
+    "• Давлат назорат органлари, ташқи аудиторлар, контрагентлар ва жамоатчилик билан расмий ахборот алмашиш тартибини белгилаш;\n• Ташқи манфаатдор томонлардан келиб тушадиган мурожаат, шикоят ва сигналларни ички назорат тизимига интеграция қилиш;\n• Ташкилот фаолияти ва ички назорат натижалари бўйича очиқлик ва шаффофлик стандартларига риоя этиш.",
+    "• Ички назорат компонентларининг ишлашини кундалик операцион жараёнлар ичида узлуксиз мониторинг қилиш (Ongoing Monitoring);\n• Операцион бўлинмаларда ўзини-ўзи баҳолаш (CSA) ва Ички аудит томонидан мустақил даврий баҳолашлар (Separate Evaluations) ўтказиш;\n• Мониторинг кўлами ва даврийлигини бизнес-жараёнларнинг хавф даражасига (Risk-Based) мутаносиб равишда белгилаш.",
+    "• Мониторинг, ички ва ташқи аудит натижасида аниқланган ички назорат камчиликларини тизимли қайд этиш ва таснифлаш;\n• Аниқланган камчиликлар ва муҳим хавфлар тўғрисида тегишли раҳбарлар ва Аудит қўмитасига зудлик билан ҳисобот бериш;\n• Камчиликларни бартараф этиш режаси (CAP) ижросини тўлиқ якунлангунга қадар қатъий кузатиб бориш (Follow-up)."
+  ),
+ Masul = to_f(c(
+    "Раҳбарият, Одоб-ахлоқ комиссияси, HR",
+    "Раҳбарият, Аудит ва Хавфларни бошқариш қўмитаси",
+    "Раҳбарият, Ташкилий-кадрлар, Барча таркибий бўлинмалар",
+    "Инсон ресурслари (HR) хизмати, Таркибий бўлинма раҳбарлари",
+    "Барча даражадаги раҳбарлар, HR, Комплаенс",
+    "Раҳбарият, Стратегик режалаштириш бўлинмаси",
+    "Барча таркибий бўлинмалар (1-чизиқ), Риск-менежмент (2-чизиқ)",
+    "Комплаенс-назорат, Риск-менежмент, Ички аудит",
+    "Юридик хизмат, Стратегик режалаштириш, Риск-менежмент",
+    "Операцион бўлинмалар (1-чизиқ), Молия-иқтисод",
+    "АКТ ва Ахборот хавфсизлиги бўлинмалари",
+    "Жараён эгалари (1-чизиқ), Юридик ва методология хизмати",
+    "АКТ бўлинмаси, Статистика ва таҳлил, Барча таркибий бўлинмалар",
+    "Раҳбарият, Комплаенс-назорат, Ички аудит",
+    "Ахборот хизмати, Юридик хизмат, Раҳбарият",
+    "1-ҳимоя чизиғи (CSA), 2-чизиқ, Ички аудит (3-чизиқ)",
+    "Жараён эгалари (1-чизиқ), Ички аудит, Аудит қўмитаси"
+  )),
+  Muddat = to_f(c(
+    "Доимий / Йиллик декларация",
+    "Доимий / Чораклик йиғилиш",
+    "Йиллик / Тузилма ўзгарганда",
+    "Доимий / Йиллик режа асосида",
+    "Доимий / Чораклик баҳолаш",
+    "Ҳар йили (IV чоракда)",
+    "Чораклик / Йиллик",
+    "Доимий / Ҳар бир жараёнда",
+    "Доимий / Ўзгаришлар юз берганда",
+    "Кунлик операцион жараёнда",
+    "Доимий / Чораклик ревизия",
+    "Доимий / Йиллик янгилаш",
+    "Кунлик / Ҳисобот даврида",
+    "Доимий / Чораклик ҳисобот",
+    "Доимий / Белгиланган муддатда",
+    "Кунлик ва Чораклик",
+    "Муддатида / Чораклик Follow-up"
+  ))
+)
+
+
+
+
+yuqori <- sum(as.character(pull(df_risk, Baho)) == "Юқори", na.rm = TRUE)
+urta <- sum(as.character(pull(df_risk, Baho)) == "Ўрта", na.rm = TRUE)
+past <- sum(as.character(pull(df_risk, Baho)) == "Паст", na.rm = TRUE)
+jami_soat <- sum(pull(df_time_num, Soat), na.rm = TRUE)
+vazifa_soni <- n_distinct(na.omit(pull(df_proc, Vazifa)))
+funksiya_soni <- n_distinct(na.omit(pull(df_proc, Funksiya)))
+
+bolinmalar <- sort(unique(na.omit(as.character(pull(df_proc, Masul)))))
+len_opt <- list(c(10, 20, 50, 100, 500, 1000, -1), list("10", "20", "50", "100", "500", "1000", "All"))
+```
+<style>
+.navbar { background-color: #0F172A !important; border-bottom: 3px solid #3B82F6; }
+.chart-title { font-weight: 700; color: #0F172A; font-size: 13px; border-bottom: 1px solid #E2E8F0; padding: 5px 10px !important; }
+.chart-stage { padding: 4px !important; }
+.value-box { border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.06); }
+
+.proc-kpi-card { background-color: #64748B; color: #FFFFFF; border-radius: 10px; padding: 8px 11px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+.proc-kpi-top { display: flex; justify-content: space-between; align-items: center; cursor: pointer; border-radius: 6px; padding: 2px 4px; transition: background-color 0.15s ease; }
+.proc-kpi-top:hover { background-color: rgba(255,255,255,0.14); }
+.proc-kpi-val { font-size: 25px; font-weight: 700; line-height: 1.1; }
+.proc-kpi-lbl { font-size: 12px; font-weight: 600; opacity: 0.95; margin-top: 2px; }
+.proc-kpi-icon { font-size: 26px; opacity: 0.35; }
+.dept-filter-select { width: 100%; padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.95); color: #0F172A; font-weight: 600; font-size: 11.5px; margin-top: 5px; outline: none; cursor: pointer; }
+.dept-filter-select:focus { border-color: #2563EB; background: #FFFFFF; }
+
+.risk-stack-card { background: transparent; padding: 2px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.risk-pill { flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 2px 10px; border-radius: 6px; color: #FFFFFF; font-weight: 700; font-size: 12.5px; cursor: pointer; user-select: none; transition: all 0.15s ease; border: 1px solid rgba(15, 23, 42, 0.25); }
+.risk-pill:hover { filter: brightness(1.04); }
+.risk-pill.active { border: 1px solid #0F172A; box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+.risk-pill.inactive { opacity: 0.32; filter: grayscale(35%); border: 1px solid transparent; }
+.risk-pill-high { background-color: #EF4444; }
+.risk-pill-med  { background-color: #F59E0B; }
+.risk-pill-low  { background-color: #10B981; }
+.risk-pill-cnt { font-size: 13px; font-weight: 800; color: #0F172A; background: rgba(255,255,255,0.88); padding: 0px 7px; border-radius: 4px; line-height: 1.35; }
+
+.time-kpi-card { background: linear-gradient(135deg, #2563EB, #3B82F6); color: #FFFFFF; border-radius: 10px; padding: 8px 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+.time-kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.time-kpi-box { background: rgba(255,255,255,0.16); border-radius: 7px; padding: 4px 7px; }
+.time-kpi-num { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.time-kpi-sub { font-size: 10px; opacity: 0.92; font-weight: 600; }
+.time-kpi-foot { display: flex; justify-content: space-between; background: rgba(15,23,42,0.22); border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; }
+
+.vf-tree-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 5px 8px; height: 100%; overflow-y: auto; }
+.vf-group { margin-bottom: 4px; border: 1px solid #E2E8F0; border-radius: 6px; overflow: hidden; }
+.vf-group:last-child { margin-bottom: 0; }
+.vf-parent { display: flex; justify-content: space-between; align-items: center; background: #F1F5F9; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #0F172A; cursor: pointer; gap: 8px; user-select: none; }
+.vf-parent:hover { background: #E2E8F0; }
+.vf-parent-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85%; }
+.vf-parent-hrs { font-weight: 800; color: #FFFFFF; background: #2563EB; padding: 1px 7px; border-radius: 4px; font-size: 11.5px; white-space: nowrap; }
+.vf-children { background: #FFFFFF; padding: 2px 10px 4px 18px; border-top: 1px solid #E2E8F0; }
+.vf-child { display: flex; justify-content: space-between; align-items: center; padding: 2px 0; border-bottom: 1px dashed #F1F5F9; font-size: 11.5px; gap: 8px; }
+.vf-child:last-child { border-bottom: none; }
+.vf-child-name { color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 86%; }
+.vf-child-hrs { font-weight: 700; color: #2563EB; background: #EFF6FF; padding: 0px 6px; border-radius: 4px; white-space: nowrap; }
+
+.coso-banner { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; height: 100%; }
+.coso-box { background: #FFFFFF; border: 1px solid #CBD5E1; border-top: 4px solid #2563EB; border-radius: 8px; padding: 6px 10px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.coso-box-title { font-size: 12px; font-weight: 700; color: #0F172A; line-height: 1.25; }
+.coso-box-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #2563EB; margin-top: 4px; }
+
+.tab-content > .tab-pane { padding: 8px 10px 4px 10px !important; }
+.dataTables_wrapper { padding: 0 !important; margin: 0 !important; width: 100% !important; }
+.dataTables_scrollHead, .dataTables_scrollBody, table.dataTable { border-color: #E2E8F0 !important; }
+table.dataTable thead th, table.dataTable thead td, table.dataTable tbody td { border-bottom: 1px solid #E2E8F0 !important; border-right: 1px solid #F1F5F9 !important; vertical-align: top !important; }
+.coso-tasks-col { white-space: pre-line !important; line-height: 1.45 !important; }
+.dataTables_scrollHeadInner table.dataTable { border-bottom: 1px solid #CBD5E1 !important; }
+div.dt-buttons { margin-bottom: 4px !important; }
+.dataTables_filter { margin-bottom: 4px !important; }
+.dataTables_scrollBody { max-height: 64vh !important; height: 64vh !important; border-bottom: 1px solid #CBD5E1 !important; }
+.dataTables_info { padding-top: 6px !important; margin: 0 !important; }
+.dataTables_paginate { padding-top: 4px !important; margin: 0 !important; }
+.dataTables_length { float: right !important; margin: 4px 12px 0 0 !important; }
+.dataTables_length select { padding: 3px 6px; border-radius: 5px; border: 1px solid #CBD5E1; background: #FFFFFF; }
+
+.selectize-dropdown { width: 460px !important; min-width: 320px !important; z-index: 99999 !important; box-shadow: 0 12px 28px rgba(0,0,0,0.22) !important; border: 1px solid #3B82F6 !important; border-radius: 6px !important; }
+.selectize-dropdown-content { max-height: 350px !important; }
+.selectize-dropdown-content .option { white-space: normal !important; word-wrap: break-word !important; line-height: 1.4 !important; padding: 8px 12px !important; border-bottom: 1px solid #F1F5F9; font-size: 13px !important; }
+.selectize-input { max-height: 70px; overflow-y: auto; border: 1px solid #CBD5E1 !important; }
+
+/* ПИРАМИДА АРХИТЕКТУРАСИ */
+.pyramid-wrap { display: flex; align-items: center; gap: 16px; height: 100%; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.04); }
+.pyramid-visual { flex: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; }
+.pyr-tier { color: #FFFFFF; font-weight: 700; font-size: 11.5px; text-align: center; padding: 6px 12px; cursor: pointer; transition: all 0.2s ease; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; box-shadow: 0 2px 4px rgba(15,23,42,0.12); user-select: none; }
+.pyr-tier:hover { transform: translateY(-1px) scale(1.01); filter: brightness(1.08); }
+.pyr-t1 { width: 46%; background: linear-gradient(90deg, #0F172A, #1E293B); border-left: 4px solid #EF4444; }
+.pyr-t2 { width: 64%; background: linear-gradient(90deg, #1E3A8A, #2563EB); border-left: 4px solid #F59E0B; }
+.pyr-t3 { width: 82%; background: linear-gradient(90deg, #047857, #10B981); border-left: 4px solid #34D399; }
+.pyr-t4 { width: 100%; background: linear-gradient(90deg, #4338CA, #6366F1); border-left: 4px solid #A5B4FC; }
+.pyr-badge { background: rgba(255,255,255,0.2); padding: 1px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 800; }
+.pyramid-info { flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 12px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+.pyr-info-title { font-size: 12.5px; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 6px; }
+.pyr-info-desc { font-size: 11.5px; color: #334155; line-height: 1.4; }
+.pyr-info-hint { font-size: 10.5px; font-weight: 700; color: #2563EB; }
+
+/* 4 ТА АРГУМЕНТ СЛАЙДЕРИ */
+.arg-panel { display: flex; flex-direction: column; height: 100%; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; overflow: hidden; }
+.arg-nav { display: flex; background: #F1F5F9; border-bottom: 1px solid #CBD5E1; overflow-x: auto; }
+.arg-btn { flex: 1; padding: 7px 8px; font-size: 11.5px; font-weight: 700; color: #475569; text-align: center; cursor: pointer; border-right: 1px solid #E2E8F0; transition: all 0.15s ease; white-space: nowrap; }
+.arg-btn:last-child { border-right: none; }
+.arg-btn:hover { background: #E2E8F0; color: #0F172A; }
+.arg-btn.active { background: #2563EB; color: #FFFFFF; }
+.arg-body { flex: 1; padding: 12px 14px; flex-direction: column; justify-content: space-between; overflow-y: auto; }
+.arg-title { font-size: 13.5px; font-weight: 800; color: #0F172A; margin-bottom: 10px; line-height: 1.35; }
+.arg-row { font-size: 12px; color: #1E293B; line-height: 1.45; margin-bottom: 8px; background: #F8FAFC; padding: 7px 10px; border-radius: 6px; border-left: 3px solid #CBD5E1; }
+.arg-badge-red { background: #FEE2E2; color: #B91C1C; font-weight: 800; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.arg-badge-blue { background: #DBEAFE; color: #1D4ED8; font-weight: 800; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.arg-badge-green { background: #D1FAE5; color: #047857; font-weight: 800; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.arg-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 11px; color: #475569; }
+.arg-step-btn { background: #0F172A; color: #FFFFFF; border: none; border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
+.arg-step-btn:hover { background: #2563EB; }
+
+
+</style>
+Бошқарув панели (Executive) {data-icon="fa-tachometer-alt"}
+=======================================================================
+Row {data-height=175}
+-----------------------------------------------------------------------
+
+### COSO Бошқарув Пирамидаси (Умумийдан — Хусусийга навигация)
+```{r}
+htmltools::HTML(paste0(
+  '<div class="pyramid-wrap">',
+    '<div class="pyramid-visual">',
+      '<div class="pyr-tier pyr-t1" data-tier="1"><span>1-ҚАВАТ: 5 Сониялик KPI</span><span class="pyr-badge">Етуклик: 70%</span></div>',
+      '<div class="pyr-tier pyr-t2" data-tier="2"><span>2-ҚАВАТ: Диагностика & Хавфлар</span><span class="pyr-badge">', yuqori, ' Юқори / ', nrow(df_risk), ' Жами</span></div>',
+      '<div class="pyr-tier pyr-t3" data-tier="3"><span>3-ҚАВАТ: Уч Ҳимоя Чизиғи (COSO)</span><span class="pyr-badge">', nrow(df_proc), ' Жараён • ', nrow(df_ctrl), ' Назорат</span></div>',
+      '<div class="pyr-tier pyr-t4" data-tier="4"><span>4-ҚАВАТ: Ижро ва Чора-тадбирлар</span><span class="pyr-badge">ВМҚ №279 & №446</span></div>',
+    '</div>',
+    '<div class="pyramid-info" id="pyr_info_box">',
+      '<div class="pyr-info-title"><i class="fa fa-layer-group" style="color:#2563EB;"></i> <span id="pyr_title">Пирамида тамойили асосида бошқарув</span></div>',
+      '<div class="pyr-info-desc" id="pyr_desc">Ҳар бир қатлам устига сичқончани олиб боринг ёки босинг: юқоридан пастга қараб стратегик KPI лардан тортиб, конкрет хавф ва чора-тадбирлар реестригача тезкор ўтишингиз мумкин.</div>',
+      '<div class="pyr-info-hint" id="pyr_hint">💡 Қатламни босиш орқали тегишли таҳлил бўлимига ўтинг</div>',
+    '</div>',
+  '</div>'
+))
+```
+
+
+
+Row {data-height=148}
+-----------------------------------------------------------------------
+
+### Фаолиятга оид жараёнлар {data-width=180}
+```{r}
+opts <- paste0('<option value="', bolinmalar, '">', bolinmalar, '</option>', collapse = "")
+htmltools::HTML(paste0(
+  '<div class="proc-kpi-card">',
+    '<div id="open_proc_btn" class="proc-kpi-top" title="Жараёнлар реестрига ўтиш">',
+      '<div>',
+        '<div class="proc-kpi-val">', nrow(df_proc), '</div>',
+        '<div class="proc-kpi-lbl">Фаолиятга оид жараёнлар</div>',
+      '</div>',
+      '<div class="proc-kpi-icon"><i class="fa fa-project-diagram"></i></div>',
+    '</div>',
+    '<select id="bolinma_filter" class="dept-filter-select" title="Таркибий бўлинмалар">',
+      '<option value="ALL">Таркибий бўлинмалар (Барчаси)</option>',
+      opts,
+    '</select>',
+  '</div>'
+))
+```
+
+### Хавф даражалари {data-width=170}
+```{r}
+htmltools::HTML(paste0(
+  '<div class="risk-stack-card">',
+    '<div class="risk-pill risk-pill-high active" data-risk="Юқори" title="Босиб танланг / бекор қилинг">',
+      '<span>Юқори</span><span class="risk-pill-cnt">', yuqori, '</span>',
+    '</div>',
+    '<div class="risk-pill risk-pill-med active" data-risk="Ўрта" title="Босиб танланг / бекор қилинг">',
+      '<span>Ўрта</span><span class="risk-pill-cnt">', urta, '</span>',
+    '</div>',
+    '<div class="risk-pill risk-pill-low active" data-risk="Паст" title="Босиб танланг / бекор қилинг">',
+      '<span>Паст</span><span class="risk-pill-cnt">', past, '</span>',
+    '</div>',
+  '</div>'
+))
+```
+
+### Жами вақт ва штат {data-width=190}
+```{r}
+htmltools::HTML(paste0(
+  '<div class="time-kpi-card">',
+    '<div class="time-kpi-grid">',
+      '<div class="time-kpi-box">',
+        '<div class="time-kpi-num">', format(round(jami_soat), big.mark = " "), '</div>',
+        '<div class="time-kpi-sub">Жами вақт (соат)</div>',
+      '</div>',
+      '<div class="time-kpi-box">',
+        '<div class="time-kpi-num">', round(jami_soat / 1760, 2), '</div>',
+        '<div class="time-kpi-sub">Штат сони</div>',
+      '</div>',
+    '</div>',
+    '<div class="time-kpi-foot">',
+      '<span>Вазифа: ', vazifa_soni, '</span>',
+      '<span>Функция: ', funksiya_soni, '</span>',
+    '</div>',
+  '</div>'
+))
+```
+
+### Вазифа ва функциялар кесимида вақт {data-width=460}
+```{r}
+v_list <- unique(pull(vf_hier, Vazifa))
+tree_html <- vapply(v_list, function(v_name) {
+  sub <- vf_hier %>% filter(Vazifa == v_name)
+  v_hrs <- format(pull(sub, V_Soat)[1], big.mark = " ")
+  f_rows <- paste0(
+    '<div class="vf-child" title="', pull(sub, Funksiya), '">',
+      '<span class="vf-child-name">↳ ', pull(sub, Funksiya), '</span>',
+      '<span class="vf-child-hrs">', format(pull(sub, F_Soat), big.mark = " "), ' с.</span>',
+    '</div>',
+    collapse = ""
+  )
+  paste0(
+    '<div class="vf-group">',
+      '<div class="vf-parent" title="', v_name, ' (Функцияларни очиш/ёпиш)">',
+        '<span class="vf-parent-name"><span class="vf-arrow">▸</span> ', v_name, '</span>',
+        '<span class="vf-parent-hrs">', v_hrs, ' с.</span>',
+      '</div>',
+      '<div class="vf-children" style="display:none;">', f_rows, '</div>',
+    '</div>'
+  )
+}, character(1))
+
+htmltools::HTML(paste0('<div class="vf-tree-card">', paste0(tree_html, collapse = ""), '</div>'))
+```
+
+Row {data-height=505}
+-----------------------------------------------------------------------
+
+### Хавфлар матрицаси (Risk Heatmap)
+```{r}
+colors_risk <- c("Юқори" = "#EF4444", "Ўрта" = "#F59E0B", "Паст" = "#10B981")
+
+plot_ly(df_risk, x = ~Ehtimol, y = ~Tasir, color = ~Baho, colors = colors_risk,
+        type = "scatter", mode = "markers",
+        size = ~Ball, sizes = c(11, 143),
+        marker = list(opacity = 0.85, line = list(width = 1, color = "#0F172A")),
+        text = ~paste0("<b>Хавф #", TR, " (", Toifa, ")</b><br>",
+                       "Балл: <b>", Ball, "</b> (", Baho, ")<br>",
+                       "Таъсир: ", Tasir, " | Эҳтимол: ", Ehtimol, "<br><br>",
+                       substr(as.character(Xavf), 1, 100), "..."),
+        hoverinfo = "text") %>%
+  layout(
+    title = list(text = "<b>ХАВФ МАТРИЦАСИ</b>", y = 0.97, font = list(size = 16, color = "#0F172A")),
+    xaxis = list(title = "Хавф эҳтимоли (X)", range = c(0.65, 3.45), tickvals = c(1, 2, 3),
+                 showline = TRUE, linecolor = "#334155", linewidth = 1, gridcolor = "#E2E8F0", zeroline = FALSE),
+    yaxis = list(title = "Хавф таъсири (Y)", range = c(0.65, 3.45), tickvals = c(1, 2, 3),
+                 showline = TRUE, linecolor = "#334155", linewidth = 1, gridcolor = "#E2E8F0", zeroline = FALSE),
+    plot_bgcolor = "#FFFFFF", paper_bgcolor = "#FFFFFF",
+    legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.22),
+    margin = list(t = 45, b = 75)
+  )
+```
+
+### Ходимлар иш юкламаси баланси (Норма: 8 соат)
+```{r}
+plot_ly(df_emp, x = ~Xodim, y = ~Kunlik_Soat, type = "bar", name = "Кунлик иш соати",
+        textposition = "none",
+        hovertext = ~paste0("<b>", Xodim, "</b><br>Кунлик юклама: ", Kunlik_Soat, " соат (Йиллик: ", round(Soat, 1), " соат)<br>Ҳолат: ", Holat),
+        hoverinfo = "text", marker = list(color = ~Rang)) %>%
+  add_trace(data = df_emp, x = ~Xodim, y = ~Norma, type = "scatter", mode = "lines", name = "8.0 соат нормаси",
+            line = list(color = "#0F172A", width = 2, dash = "dot"), inherit = FALSE) %>%
+  layout(xaxis = list(title = ""), yaxis = list(title = "Кунлик иш соати (соат)"),
+         plot_bgcolor = "#FFFFFF", legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.18),
+         margin = list(b = 60))
+```
+
+Row {data-height=430}
+-----------------------------------------------------------------------
+
+### COSO 5 та компоненти бўйича тизим етуклиги (Мақсадли vs Жорий)
+```{r}
+coso_df <- tibble(
+  Komponent = c("1. Назорат муҳити", "2. Хавфларни баҳолаш", "3. Назорат фаолияти", "4. Ахборот ва алоқа", "5. Мониторинг", "1. Назорат муҳити"),
+  Joriy = c(75, 80, 65, 60, 70, 75),
+  Maqsad = c(95, 95, 95, 90, 95, 95)
+)
+
+plot_ly(type = "scatterpolar", mode = "lines+markers", fill = "toself") %>%
+  add_trace(r = pull(coso_df, Maqsad), theta = pull(coso_df, Komponent), name = "Мақсадли ҳолат (2027)",
+            fillcolor = "rgba(59, 130, 246, 0.15)", line = list(color = "#3B82F6", dash = "dash")) %>%
+  add_trace(r = pull(coso_df, Joriy), theta = pull(coso_df, Komponent), name = "Пилот (Жорий)",
+            fillcolor = "rgba(16, 185, 129, 0.35)", line = list(color = "#10B981", width = 3)) %>%
+  layout(polar = list(radialaxis = list(visible = TRUE, range = c(0, 100))),
+         legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.18),
+         margin = list(t = 30, b = 60))
+```
+
+
+### Тизимни жорий этишнинг 4 та асосий аргументи (Раҳбарият учун тақдимот)
+```{r}
+max_emp <- df_emp %>% arrange(desc(Kunlik_Soat)) %>% slice(1)
+min_emp <- df_emp %>% arrange(Kunlik_Soat) %>% slice(1)
+
+args_list <- list(
+  list(
+    tab   = "1-аргумент: Низом ва жараён",
+    title = "1. “Қоғоздаги низом” ва “Реал иш жараёни” ўртасидаги жиддий узилиш (белгиланган тартибда иш юритилмаслиги хавфи)",
+    fact  = "Тасдиқланган низомда таркибий бўлинма фаолиятидаги жараёнлар вазифа ва функция сифатида келтирилган.",
+    arg   = "Низом ва ҳақиқий жараёнлар мос келмагани учун қайси жараёнга ким жавобгар эканлиги ноаниқ қолмоқда. Ички назорат тизими (COSO) ҳар бир жараённи аниқ регламент ва RACI матрицасига солади, “эгасиз” жараёнлар қолмайди.",
+    basis = "ВМҚ №416 (01.08.2022), ВМҚ №446 (16.07.2025), Жараёнлар реестри (№1-жадвал, 1-хавф: 5.52 балл)"
+  ),
+  list(
+    tab   = "2-аргумент: Ресурс ва юклама",
+    title = "2. Ресурслар ва иш юкламасининг кескин номутаносиблиги (Кадрлар инқирози хавфи)",
+    fact  = paste0("Амалда ", nrow(df_proc), " та аниқ жараён ва ", format(round(jami_soat), big.mark = " "), " соатлик (", round(jami_soat / 1760, 2), " штат) иш ҳажми мавжуд. Умумий иш ҳажми ", round(jami_soat / 1760, 2), " штат (8 ходим учун меъёр) учун мўлжалланган. Реал тақсимотда ", pull(max_emp, Xodim), "га ", pull(max_emp, Kunlik_Soat), " соат (ортиқча юклама), 8-ходимга 9.13 соат, ", pull(min_emp, Xodim), "га эса атиги ", pull(min_emp, Kunlik_Soat), " соат иш юкламаси тушган."),
+    arg   = "Ходимлар ўртасида иш юкламаларининг тенг тақсимланмаслиги (11-хавф, балл: 5.46). Ички назорат тизими раҳбариятга қўшимча штат сўрамасдан, мавжуд ресурсларни адолатли ва самарали тақсимлаш имконини беради.",
+    basis = "Вақт ва штатлар тақсимоти жадвали (№2-жадвал), COSO 5-тамойил"
+  ),
+  list(
+    tab   = "3-аргумент: «Тўрт кўз» тамойили",
+    title = "3. “Тўрт кўз” тамойили (SoD) бузилиши хавфи",
+    fact  = "Ваколатларни ажратиш (Segregation of Duties) бузилиши.",
+    arg   = "Бир ходимда ҳам операцияни яратиш, ҳам тасдиқлаш, ҳам назорат қилиш ваколати йиғилиб қолиши коррупция ва бошқа хато-камчиликларнинг бош сабаби ҳисобланади. COSO тизими барча жараёнларда “тўрт кўз” тамойилини мажбурий қилади.",
+    basis = "COSO 10-тамойил, Хавфлар реестри (41-хавф: 9.00 балл), Доимий назорат механизмлари (№1 ва №2)"
+  ),
+  list(
+    tab   = "4-аргумент: Тайёр модель",
+    title = "4. Тайёр масштабланувчи модель (Пилотдан — бутун Вазирликка)",
+    fact  = paste0("Битта департамент мисолида ", nrow(df_proc), " та жараён, ", nrow(df_risk), " та хавф ва ", nrow(df_ctrl), " та назорат механизми тўлиқ рақамли матрицага солинди."),
+    arg   = "Тизимни жорий этиш учун “нолдан” изланиш шарт эмас — тайёр методология, RACI матрица ва автоматлашган Dashboard аллақачон ишлаб чиқилган. Ушбу пилот лойиҳани Вазирликнинг барча 40 дан ортиқ таркибий бўлинмаларига татбиқ этиш лозим.",
+    basis = "ВМҚ №446 (2025–2027-йиллар концепцияси), ВМҚ №279, Пилот модели"
+  )
+)
+
+btns_html <- paste0(
+  sapply(1:4, function(i) {
+    cls <- if (i == 1) "arg-btn active" else "arg-btn"
+    paste0('<div class="', cls, '" data-idx="', i - 1, '">', args_list[[i]][["tab"]], '</div>')
+  }),
+  collapse = ""
+)
+
+cards_html <- paste0(
+  sapply(1:4, function(i) {
+    item <- args_list[[i]]
+    disp <- if (i == 1) "flex" else "none"
+    paste0(
+      '<div class="arg-body arg-slide" data-idx="', i - 1, '" style="display:', disp, ';">',
+        '<div>',
+          '<div class="arg-title">', item[["title"]], '</div>',
+          '<div class="arg-row"><span class="arg-badge-red">ДАЛИЛ</span> ', item[["fact"]], '</div>',
+          '<div class="arg-row"><span class="arg-badge-blue">АРГУМЕНТ</span> ', item[["arg"]], '</div>',
+        '</div>',
+        '<div class="arg-foot">',
+          '<div><span class="arg-badge-green">АСОС</span> ', item[["basis"]], '</div>',
+          '<div style="display:flex; gap:5px; flex-shrink:0;">',
+            '<button type="button" class="arg-step-btn arg-prev">◀ Олдинги</button>',
+            '<button type="button" class="arg-step-btn arg-next">Кейинги ▶</button>',
+          '</div>',
+        '</div>',
+      '</div>'
+    )
+  }),
+  collapse = ""
+)
+
+htmltools::HTML(paste0(
+  '<div class="arg-panel">',
+    '<div class="arg-nav">', btns_html, '</div>',
+    cards_html,
+  '</div>'
+))
+
+```
+Ички Таҳлил (Drill-Down) {data-icon="fa-layer-group"}
+=======================================================================
+
+Row {.tabset data-height=900}
+-----------------------------------------------------------------------
+
+### 1. Жараёнлар реестри (63)
+```{r}
+datatable(df_proc, filter = "top", rownames = FALSE, extensions = "Buttons",
+          colnames = c("№", "Вазифа", "Функция", "Таркибий қисм", "Жараён", "Масъул", "Тури", "Ички ҳужжат", "НҲҲ асоси", "Қонун", "Ҳисобдорлик"),
+          options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "pdf", "print"), scrollX = TRUE, scrollY = "64vh"))
+```
+
+### 2. Вақт ва Штатлар тақсимоти
+```{r}
+datatable(df_time, colnames = time_colnames, escape = FALSE, filter = "top", rownames = FALSE, extensions = "Buttons",
+          options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh"))
+```
+
+### 3. Хавфлар реестри (Баллар кесимида)
+```{r}
+risk_tbl <- df_risk %>%
+  mutate(Tasir = to_f(Tasir), Ehtimol = to_f(Ehtimol), Ball = to_f(Ball)) %>%
+  select(TR, Toifa, Vazifa, Funksiya, Masul, Turi, Jarayon, Xavf, Tasir, Ehtimol, Ball, Baho)
+dt_risk <- datatable(risk_tbl, filter = "top", rownames = FALSE, extensions = "Buttons",
+                     colnames = c("№", "Тоифа", "Вазифа", "Функция", "Масъул", "Тури", "Жараён", "Хавф тавсифи", "Таъсир", "Эҳтимол", "Балл", "Баҳо"),
+                     options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh"))
+formatStyle(dt_risk, "Baho",
+            backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
+            fontWeight = "bold")
+```
+
+### 4. Хавфларни баҳолаш (Тўлиқ матрица)
+```{r}
+risk_full_tbl <- df_risk_full %>%
+  mutate(across(c(Ball, Tasir, Ehtimol, W1, W2, W3, W4, W5, W6), to_f))
+
+dt_risk_full <- datatable(
+  risk_full_tbl, filter = "top", rownames = FALSE, extensions = "Buttons",
+  colnames = c(
+    "№", "Хавф тури", "Тури коди", "Хавф тоифаси", "Тоифа коди", "Ташкилий код",
+    "Хавф тартиб №", "Жараёндаги мавжуд хавфлар", "Хавф эгаси", "Хавф даражаси (Балл)",
+    "Хавф баҳоси", "Таъсири", "Эҳтимоли",
+    "1. Ташкилот назорати", "Вазн 1", "2. Автоматлашганлиги", "Вазн 2",
+    "3. НҲҲдаги бўшлиқлар", "Вазн 3", "4. Йиллик такрорланиш", "Вазн 4",
+    "5. Минималлаштириш чораси", "Вазн 5", "6. Функция ўтказилиши", "Вазн 6"
+  ),
+  options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh")
+)
+
+formatStyle(dt_risk_full, "Baho",
+            backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
+            fontWeight = "bold")
+```
+
+### 5. Хавфлар реестри (ВМҚ №279 шакли)
+```{r}
+dt_reg279 <- datatable(
+  df_reg279, filter = "top", rownames = FALSE, extensions = "Buttons",
+  colnames = c(
+    "№", "Хавф идентификация коди", "Вазифа", "Функция", "Жараён номи",
+    "Хавф тури", "Хавф тоифаси", "Хавф тавсифи (сабаби ва оқибати)",
+    "Таъсири (1–3)", "Эҳтимоли (1–3)", "Хавф балли", "Хавф даражаси",
+    "Хавф эгаси", "Жорий назорат механизми",
+    "Хавфни минималлаштириш чора-тадбири", "Амалга ошириш механизми",
+    "Ижро муддати", "Масъул таркибий бўлинма"
+  ),
+  options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh")
+)
+
+formatStyle(dt_reg279, "Daraja",
+            backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
+            fontWeight = "bold")
+```
+
+### 6. Доимий назорат механизмлари (14)
+```{r}
+datatable(df_ctrl, filter = "top", rownames = FALSE, extensions = "Buttons",
+          colnames = c("№", "Назорат механизми", "Моҳияти", "Қамраб олинадиган хавфлар"),
+          options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh"))
+```
+Ички назорат тизими {data-icon="fa-shield-alt"}
+=======================================================================
+
+Row {data-height=85}
+-----------------------------------------------------------------------
+
+### COSO модели архитектураси (5 компонент • 17 тамойил • 51 та амалий вазифа)
+```{r}
+htmltools::HTML(paste0(
+  '<div class="coso-banner">',
+    '<div class="coso-box" style="border-top-color:#1E293B;">',
+      '<div class="coso-box-title">1. Назорат муҳити</div>',
+      '<div class="coso-box-meta"><span>1–5-тамойиллар</span><span>15 та иш</span></div>',
+    '</div>',
+    '<div class="coso-box" style="border-top-color:#3B82F6;">',
+      '<div class="coso-box-title">2. Хавфларни баҳолаш</div>',
+      '<div class="coso-box-meta"><span>6–9-тамойиллар</span><span>12 та иш</span></div>',
+    '</div>',
+    '<div class="coso-box" style="border-top-color:#10B981;">',
+      '<div class="coso-box-title">3. Назорат фаолияти</div>',
+      '<div class="coso-box-meta"><span>10–12-тамойиллар</span><span>9 та иш</span></div>',
+    '</div>',
+    '<div class="coso-box" style="border-top-color:#F59E0B;">',
+      '<div class="coso-box-title">4. Ахборот ва коммуникация</div>',
+      '<div class="coso-box-meta"><span>13–15-тамойиллар</span><span>9 та иш</span></div>',
+    '</div>',
+    '<div class="coso-box" style="border-top-color:#8B5CF6;">',
+      '<div class="coso-box-title">5. Мониторинг</div>',
+      '<div class="coso-box-meta"><span>16–17-тамойиллар</span><span>6 та иш</span></div>',
+    '</div>',
+  '</div>'
+))
+```
+
+Row {data-height=820}
+-----------------------------------------------------------------------
+
+### COSO компонентлари, 17 тамойили ва ҳар бир тамойил доирасида бажариладиган ишлар рўйхати
+```{r}
+
+dt_coso <- datatable(
+  df_coso_full,
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  colnames = c(
+    "№",
+    "COSO компоненти (5 компонент)",
+    "COSO тамойили (17 тамойил)",
+    "Халқаро стандарт талаблари (Points of Focus & Амалий чоралар)",
+    "Масъул субъектлар (Уч ҳимоя чизиғи)",
+    "Даврийлик ва муддат"
+  ),
+  options = list(
+    pageLength = 20,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = "62vh",
+    columnDefs = list(
+      list(width = "40px", targets = 0),
+      list(width = "190px", targets = 1),
+      list(width = "230px", targets = 2),
+      list(width = "480px", className = "coso-tasks-col", targets = 3),
+      list(width = "190px", targets = 4),
+      list(width = "140px", targets = 5)
+    )
+  )
+)
+
+
+formatStyle(
+  dt_coso,
+  "Komponent",
+  backgroundColor = styleEqual(
+    c(
+      "1. Назорат муҳити (Control Environment)",
+      "2. Хавфларни баҳолаш (Risk Assessment)",
+      "3. Назорат фаолияти (Control Activities)",
+      "4. Ахборот ва коммуникация (Information & Communication)",
+      "5. Мониторинг (Monitoring Activities)"
+    ),
+    c("#F1F5F9", "#EFF6FF", "#ECFDF5", "#FFFBEB", "#F5F3FF")
+  ),
+  fontWeight = "bold"
+)
+```
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+  var pyrData = {
+    "1": {
+      title: "1-ҚАВАТ: 5 Сониялик KPI (Раҳбарият учун)",
+      desc: "Тизимнинг умумий ҳолати: жараёнлар сони, юқори хавфлар ва штат бирлиги баланси. Пастдаги KPI карталар орқали тезкор фильтрлаш мумкин.",
+      hint: "💡 Пастдаги қизил/сариқ/яшил хавф тугмаларини босиб, харитани фильтрланг"
+    },
+    "2": {
+      title: "2-ҚАВАТ: Диагностика ва Оғриқли нуқталар",
+      desc: "Хавфлар иссиқлик харитаси (энг юқори: «Тўрт кўз» тамойили бузилиши — 9.0 балл) ва ходимлар ўртасидаги юклама номутаносиблиги.",
+      hint: "💡 Босинг: Хавфларни баҳолаш тўлиқ матрицасига ўтиш →"
+    },
+    "3": {
+      title: "3-ҚАВАТ: Уч Ҳимоя Чизиғи ва COSO 17 тамойил",
+      desc: "COSO 5 компоненти, 17 тамойили ва 14 та доимий назорат механизми орқали ҳар бир бўлинма ваколатлари чегараланган.",
+      hint: "💡 Босинг: Ички назорат тизими (COSO) бўлимига ўтиш →"
+    },
+    "4": {
+      title: "4-ҚАВАТ: Ижро ва Минималлаштириш чоралари",
+      desc: "ВМҚ №279 бўйича хавфларни минималлаштириш чора-тадбирлари, амалга ошириш механизмлари ва масъул ижрочилар.",
+      hint: "💡 Босинг: ВМҚ №279 Хавфлар реестрига ўтиш →"
+    }
+  };
+
+  function openNavAndTab(navText, tabText) {
+    var navLinks = document.querySelectorAll(".navbar-nav a");
+    navLinks.forEach(function(link) {
+      if (link.textContent.indexOf(navText) !== -1) link.click();
+    });
+    if (tabText) {
+      setTimeout(function() {
+        var tabLinks = document.querySelectorAll(".nav-tabs a");
+        tabLinks.forEach(function(t) {
+          if (t.textContent.indexOf(tabText) !== -1) t.click();
+        });
+        if (window.jQuery && window.jQuery.fn.dataTable) {
+          window.jQuery.fn.dataTable.tables({ visible: true, api: true }).columns.adjust().draw();
+        }
+      }, 90);
+    }
+  }
+
+  document.querySelectorAll(".pyr-tier").forEach(function(tier) {
+    tier.addEventListener("mouseenter", function() {
+      var id = this.getAttribute("data-tier");
+      if (pyrData[id]) {
+        document.getElementById("pyr_title").textContent = pyrData[id].title;
+        document.getElementById("pyr_desc").textContent = pyrData[id].desc;
+        document.getElementById("pyr_hint").textContent = pyrData[id].hint;
+      }
+    });
+    tier.addEventListener("click", function() {
+      var id = this.getAttribute("data-tier");
+      if (id === "2") openNavAndTab("Ички Таҳлил", "Хавфларни баҳолаш");
+      if (id === "3") openNavAndTab("Ички назорат тизими", null);
+      if (id === "4") openNavAndTab("Ички Таҳлил", "ВМҚ №279");
+    });
+  });
+
+  var currentArg = 0;
+  var argBtns = document.querySelectorAll(".arg-btn");
+  var argSlides = document.querySelectorAll(".arg-slide");
+
+  function showArg(idx) {
+    if (idx < 0) idx = argSlides.length - 1;
+    if (idx >= argSlides.length) idx = 0;
+    currentArg = idx;
+    argBtns.forEach(function(b, i) {
+      b.classList.toggle("active", i === currentArg);
+    });
+    argSlides.forEach(function(s, i) {
+      s.style.display = (i === currentArg) ? "flex" : "none";
+    });
+  }
+
+  argBtns.forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      showArg(parseInt(this.getAttribute("data-idx"), 10));
+    });
+  });
+
+  document.querySelectorAll(".arg-prev").forEach(function(b) {
+    b.addEventListener("click", function() { showArg(currentArg - 1); });
+  });
+
+  document.querySelectorAll(".arg-next").forEach(function(b) {
+    b.addEventListener("click", function() { showArg(currentArg + 1); });
+  });
+
+  document.addEventListener("click", function(e) {
+    var hdr = e.target.closest(".vf-parent");
+    if (hdr) {
+      var box = hdr.nextElementSibling;
+      var arrow = hdr.querySelector(".vf-arrow");
+      if (box) {
+        var isHidden = (box.style.display === "none");
+        box.style.display = isHidden ? "block" : "none";
+        if (arrow) arrow.textContent = isHidden ? "▾" : "▸";
+      }
+    }
+  });
+
+  var procBtn = document.getElementById("open_proc_btn");
+  if (procBtn) {
+    procBtn.addEventListener("click", function() {
+      openNavAndTab("Ички Таҳлил", "Жараёнлар реестри");
+    });
+  }
+
+  var sel = document.getElementById("bolinma_filter");
+  if (sel) {
+    sel.addEventListener("change", function() {
+      var val = this.value === "ALL" ? "" : this.value;
+      if (window.jQuery && window.jQuery.fn.dataTable) {
+        window.jQuery.fn.dataTable.tables({ api: true }).search(val).draw();
+      }
+    });
+  }
+
+  var pills = document.querySelectorAll(".risk-pill");
+  pills.forEach(function(pill) {
+    pill.addEventListener("click", function() {
+      var activeCount = document.querySelectorAll(".risk-pill.active").length;
+      if (activeCount === 3) {
+        pills.forEach(function(p) {
+          p.classList.remove("active");
+          p.classList.add("inactive");
+        });
+        this.classList.add("active");
+        this.classList.remove("inactive");
+      } else {
+        this.classList.toggle("active");
+        this.classList.toggle("inactive");
+        if (document.querySelectorAll(".risk-pill.active").length === 0) {
+          pills.forEach(function(p) {
+            p.classList.add("active");
+            p.classList.remove("inactive");
+          });
+        }
+      }
+
+      var selected = [];
+      document.querySelectorAll(".risk-pill.active").forEach(function(p) {
+        selected.push(p.getAttribute("data-risk"));
+      });
+
+      var gd = document.querySelector(".plotly.html-widget");
+      if (gd && gd.data && window.Plotly) {
+        var vis = gd.data.map(function(tr) {
+          return selected.indexOf(tr.name) !== -1 ? true : "legendonly";
+        });
+        Plotly.restyle(gd, { visible: vis });
+      }
+    });
+  });
+});
+</script>
+
+
+
+
