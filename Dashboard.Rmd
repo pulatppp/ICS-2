@@ -341,6 +341,10 @@ funksiya_soni <- n_distinct(na.omit(pull(df_proc, Funksiya)))
 bolinmalar <- sort(unique(na.omit(as.character(pull(df_proc, Masul)))))
 len_opt <- list(c(10, 20, 50, 100, 500, 1000, -1), list("10", "20", "50", "100", "500", "1000", "All"))
 ```
+
+
+
+
 <style>
 .navbar { background-color: #0F172A !important; border-bottom: 3px solid #3B82F6; }
 .chart-title { font-weight: 700; color: #0F172A; font-size: 13px; border-bottom: 1px solid #E2E8F0; padding: 5px 10px !important; }
@@ -411,19 +415,24 @@ div.dt-buttons { margin-bottom: 4px !important; }
 .selectize-input { max-height: 70px; overflow-y: auto; border: 1px solid #CBD5E1 !important; }
 
 /* ПИРАМИДА АРХИТЕКТУРАСИ */
-.pyramid-wrap { display: flex; align-items: center; gap: 16px; height: 100%; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 8px 14px; box-shadow: 0 2px 5px rgba(0,0,0,0.04); }
-.pyramid-visual { flex: 1.25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; }
-.pyr-tier { color: #FFFFFF; font-weight: 700; font-size: 11.5px; text-align: center; padding: 6px 12px; cursor: pointer; transition: all 0.2s ease; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; box-shadow: 0 2px 4px rgba(15,23,42,0.12); user-select: none; }
+/* ПИРАМИДА АРХИТЕКТУРАСИ (МОСЛАШТИРИЛГАН) */
+.pyramid-wrap { display: flex; align-items: center; gap: 18px; height: 100%; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 10px 16px; box-shadow: 0 2px 5px rgba(0,0,0,0.04); }
+.pyramid-visual { flex: 0.85; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 100%; }
+.pyr-tier { color: #FFFFFF; font-weight: 700; font-size: 11px; text-align: center; padding: 6px 10px; cursor: pointer; transition: all 0.2s ease; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; box-shadow: 0 2px 4px rgba(15,23,42,0.12); user-select: none; }
 .pyr-tier:hover { transform: translateY(-1px) scale(1.01); filter: brightness(1.08); }
-.pyr-t1 { width: 46%; background: linear-gradient(90deg, #0F172A, #1E293B); border-left: 4px solid #EF4444; }
-.pyr-t2 { width: 64%; background: linear-gradient(90deg, #1E3A8A, #2563EB); border-left: 4px solid #F59E0B; }
-.pyr-t3 { width: 82%; background: linear-gradient(90deg, #047857, #10B981); border-left: 4px solid #34D399; }
+.pyr-t1 { width: 52%; background: linear-gradient(90deg, #0F172A, #1E293B); border-left: 4px solid #EF4444; }
+.pyr-t2 { width: 68%; background: linear-gradient(90deg, #1E3A8A, #2563EB); border-left: 4px solid #F59E0B; }
+.pyr-t3 { width: 84%; background: linear-gradient(90deg, #047857, #10B981); border-left: 4px solid #34D399; }
 .pyr-t4 { width: 100%; background: linear-gradient(90deg, #4338CA, #6366F1); border-left: 4px solid #A5B4FC; }
-.pyr-badge { background: rgba(255,255,255,0.2); padding: 1px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 800; }
-.pyramid-info { flex: 1; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 8px 12px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
-.pyr-info-title { font-size: 12.5px; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 6px; }
-.pyr-info-desc { font-size: 11.5px; color: #334155; line-height: 1.4; }
-.pyr-info-hint { font-size: 10.5px; font-weight: 700; color: #2563EB; }
+.pyr-badge { background: rgba(255,255,255,0.2); padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+
+.pyramid-info { flex: 1.4; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 16px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+.pyr-info-title { font-size: 16px; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.pyr-info-desc { font-size: 16px; color: #1E293B; line-height: 1.5; }
+.pyr-info-hint { font-size: 16px; font-weight: 700; color: #2563EB; cursor: pointer; display: inline-block; padding: 4px 10px; border-radius: 5px; background: #EFF6FF; border: 1px solid #BFDBFE; transition: all 0.15s ease; align-self: flex-start; margin-top: 4px; }
+.pyr-info-hint:hover { background: #2563EB; color: #FFFFFF; }
+
+
 
 /* 4 ТА АРГУМЕНТ СЛАЙДЕРИ */
 .arg-panel { display: flex; flex-direction: column; height: 100%; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; overflow: hidden; }
@@ -442,22 +451,37 @@ div.dt-buttons { margin-bottom: 4px !important; }
 .arg-step-btn { background: #0F172A; color: #FFFFFF; border: none; border-radius: 5px; padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer; }
 .arg-step-btn:hover { background: #2563EB; }
 
+/* ПАРОЛЬ ОЙНАСИ */
+#ics_lock_overlay { position: fixed; inset: 0; background: #0F172A; z-index: 999999; display: flex; align-items: center; justify-content: center; font-family: 'Inter', sans-serif; }
+.lock-box { background: #FFFFFF; padding: 28px 32px; border-radius: 12px; width: 340px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.4); border-top: 5px solid #2563EB; }
+.lock-title { font-size: 17px; font-weight: 800; color: #0F172A; margin-bottom: 6px; }
+.lock-sub { font-size: 12px; color: #64748B; margin-bottom: 16px; }
+.lock-input { width: 100%; padding: 10px 12px; border: 1.5px solid #CBD5E1; border-radius: 8px; font-size: 14px; text-align: center; margin-bottom: 10px; outline: none; box-sizing: border-box; }
+.lock-input:focus { border-color: #2563EB; }
+.lock-btn { width: 100%; padding: 10px; background: #2563EB; color: #FFFFFF; border: none; border-radius: 8px; font-weight: 700; font-size: 13px; cursor: pointer; }
+.lock-btn:hover { background: #1D4ED8; }
+.lock-err { color: #DC2626; font-size: 11.5px; font-weight: 600; margin-top: 8px; display: none; }
+
+
+.pyr-info-hint { font-size: 11px; font-weight: 700; color: #2563EB; cursor: pointer; display: inline-block; padding: 3px 8px; border-radius: 5px; background: #EFF6FF; border: 1px solid #BFDBFE; transition: all 0.15s ease; align-self: flex-start; }
+.pyr-info-hint:hover { background: #2563EB; color: #FFFFFF; }
+
 
 </style>
 Бошқарув панели (Executive) {data-icon="fa-tachometer-alt"}
 =======================================================================
-Row {data-height=175}
+Row {data-height=195}
 -----------------------------------------------------------------------
 
-### COSO Бошқарув Пирамидаси (Умумийдан — Хусусийга навигация)
+### COSO Бошқарув Пирамидаси (Умумийдан — хусусийгача)
 ```{r}
 htmltools::HTML(paste0(
   '<div class="pyramid-wrap">',
     '<div class="pyramid-visual">',
-      '<div class="pyr-tier pyr-t1" data-tier="1"><span>1-ҚАВАТ: 5 Сониялик KPI</span><span class="pyr-badge">Етуклик: 70%</span></div>',
-      '<div class="pyr-tier pyr-t2" data-tier="2"><span>2-ҚАВАТ: Диагностика & Хавфлар</span><span class="pyr-badge">', yuqori, ' Юқори / ', nrow(df_risk), ' Жами</span></div>',
-      '<div class="pyr-tier pyr-t3" data-tier="3"><span>3-ҚАВАТ: Уч Ҳимоя Чизиғи (COSO)</span><span class="pyr-badge">', nrow(df_proc), ' Жараён • ', nrow(df_ctrl), ' Назорат</span></div>',
-      '<div class="pyr-tier pyr-t4" data-tier="4"><span>4-ҚАВАТ: Ижро ва Чора-тадбирлар</span><span class="pyr-badge">ВМҚ №279 & №446</span></div>',
+      '<div class="pyr-tier pyr-t1" data-tier="1"><span>1-ҚАВАТ: "5 сония" қоидаси</span><span class="pyr-badge">Етуклик: 70%</span></div>',
+      '<div class="pyr-tier pyr-t2" data-tier="2"><span>2-ҚАВАТ: Диагностика ва оғриқли нуқталар</span><span class="pyr-badge">', yuqori, ' Юқори / ', nrow(df_risk), ' Жами</span></div>',
+      '<div class="pyr-tier pyr-t3" data-tier="3"><span>3-ҚАВАТ: Уч бўғинли ҳимоя ва COSO</span><span class="pyr-badge">', nrow(df_proc), ' Жараён • ', nrow(df_ctrl), ' Назорат</span></div>',
+      '<div class="pyr-tier pyr-t4" data-tier="4"><span>4-ҚАВАТ: Ижро ва чора-тадбирлар</span><span class="pyr-badge">ВМҚ №279 & №446</span></div>',
     '</div>',
     '<div class="pyramid-info" id="pyr_info_box">',
       '<div class="pyr-info-title"><i class="fa fa-layer-group" style="color:#2563EB;"></i> <span id="pyr_title">Пирамида тамойили асосида бошқарув</span></div>',
@@ -537,11 +561,13 @@ htmltools::HTML(paste0(
 v_list <- unique(pull(vf_hier, Vazifa))
 tree_html <- vapply(v_list, function(v_name) {
   sub <- vf_hier %>% filter(Vazifa == v_name)
-  v_hrs <- format(pull(sub, V_Soat)[1], big.mark = " ")
+  v_num <- pull(sub, V_Soat)[1]
+  v_hrs <- paste0(format(v_num, big.mark = " "), " соат (", sprintf("%.2f", v_num / 1760), " штат)")
+  
   f_rows <- paste0(
     '<div class="vf-child" title="', pull(sub, Funksiya), '">',
       '<span class="vf-child-name">↳ ', pull(sub, Funksiya), '</span>',
-      '<span class="vf-child-hrs">', format(pull(sub, F_Soat), big.mark = " "), ' с.</span>',
+      '<span class="vf-child-hrs">', format(pull(sub, F_Soat), big.mark = " "), ' соат (', sprintf("%.2f", pull(sub, F_Soat) / 1760), ' штат)</span>',
     '</div>',
     collapse = ""
   )
@@ -549,7 +575,7 @@ tree_html <- vapply(v_list, function(v_name) {
     '<div class="vf-group">',
       '<div class="vf-parent" title="', v_name, ' (Функцияларни очиш/ёпиш)">',
         '<span class="vf-parent-name"><span class="vf-arrow">▸</span> ', v_name, '</span>',
-        '<span class="vf-parent-hrs">', v_hrs, ' с.</span>',
+        '<span class="vf-parent-hrs">', v_hrs, '</span>',
       '</div>',
       '<div class="vf-children" style="display:none;">', f_rows, '</div>',
     '</div>'
@@ -557,6 +583,7 @@ tree_html <- vapply(v_list, function(v_name) {
 }, character(1))
 
 htmltools::HTML(paste0('<div class="vf-tree-card">', paste0(tree_html, collapse = ""), '</div>'))
+
 ```
 
 Row {data-height=505}
@@ -870,28 +897,68 @@ formatStyle(
 
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+
+  // КИРИШ ПАРОЛИ (Паролни ўзингиз хоҳлаганга ўзгартиринг: "2027")
+  var SECRET_PASS = "2027";
+  if (sessionStorage.getItem("ics_auth") !== "ok") {
+    var lockDiv = document.createElement("div");
+    lockDiv.id = "ics_lock_overlay";
+    lockDiv.innerHTML =
+      '<div class="lock-box">' +
+        '<div class="lock-title">🔒 ICS | COSO Тизими</div>' +
+        '<div class="lock-sub">Бошқарув панелига кириш учун махфий паролни киритинг</div>' +
+        '<input type="password" id="ics_pass_inp" class="lock-input" placeholder="Пароль...">' +
+        '<button type="button" id="ics_pass_btn" class="lock-btn">Кириш</button>' +
+        '<div id="ics_pass_err" class="lock-err">Пароль нотўғри! Қайта уриниб кўринг.</div>' +
+      '</div>';
+    document.body.appendChild(lockDiv);
+
+    function checkPass() {
+      var val = document.getElementById("ics_pass_inp").value;
+      if (val === SECRET_PASS) {
+        sessionStorage.setItem("ics_auth", "ok");
+        lockDiv.remove();
+      } else {
+        document.getElementById("ics_pass_err").style.display = "block";
+      }
+    }
+    document.getElementById("ics_pass_btn").addEventListener("click", checkPass);
+    document.getElementById("ics_pass_inp").addEventListener("keypress", function(e) {
+      if (e.key === "Enter") checkPass();
+    });
+  }
+
+
+  
+  
   var pyrData = {
     "1": {
-      title: "1-ҚАВАТ: 5 Сониялик KPI (Раҳбарият учун)",
-      desc: "Тизимнинг умумий ҳолати: жараёнлар сони, юқори хавфлар ва штат бирлиги баланси. Пастдаги KPI карталар орқали тезкор фильтрлаш мумкин.",
-      hint: "💡 Пастдаги қизил/сариқ/яшил хавф тугмаларини босиб, харитани фильтрланг"
+      title: '1-ҚАВАТ: "5 сония" қоидаси (Раҳбарият учун)',
+      desc: 'Тизимнинг умумий ҳолати: жараёнлар сони, юқори хавфлар ва штат бирлиги баланси.<br>' +
+            '<b>1. Тизимнинг умумий ҳажми қанча?</b> (Масалан: 63 та жараён, 7,51 штат бирлиги)<br>' +
+            '<b>2. Ҳозир қаерда риск («эҳтимолий ёнғин») бор?</b> (Масалан: 15 та юқори хавф қизил рангда ажралиб турибди)<br>' +
+            '<b>3. Биз мақсадга қанчалик яқинмиз?</b> (Масалан: COSO етуклик индекси — 70%)',
+      hint: '💡 Пастдаги қизил/сариқ/яшил хавф тугмаларини босиб, харитани фильтрланг'
     },
     "2": {
-      title: "2-ҚАВАТ: Диагностика ва Оғриқли нуқталар",
-      desc: "Хавфлар иссиқлик харитаси (энг юқори: «Тўрт кўз» тамойили бузилиши — 9.0 балл) ва ходимлар ўртасидаги юклама номутаносиблиги.",
-      hint: "💡 Босинг: Хавфларни баҳолаш тўлиқ матрицасига ўтиш →"
+      title: '2-ҚАВАТ: Диагностика ва оғриқли нуқталар',
+      desc: 'Хавф матрицаси (энг юқори даражадаги хавфлар: «Тўрт кўз» тамойили бузилиши) ва ходимлар ўртасидаги юклама номутаносиблиги.',
+      hint: '💡 Босинг: Хавфларни баҳолашнинг тўлиқ жадвалига ўтиш →'
     },
     "3": {
-      title: "3-ҚАВАТ: Уч Ҳимоя Чизиғи ва COSO 17 тамойил",
-      desc: "COSO 5 компоненти, 17 тамойили ва 14 та доимий назорат механизми орқали ҳар бир бўлинма ваколатлари чегараланган.",
-      hint: "💡 Босинг: Ички назорат тизими (COSO) бўлимига ўтиш →"
+      title: '3-ҚАВАТ: "Уч бўғинли ҳимоя" ва COSO "Ички назорат — Интеграциялашган модел"',
+      desc: 'COSO моделининг 5 та компоненти, 17 та тамойили ва 14 та доимий назорат механизми орқали ҳар бир таркибий бўлинма ваколатлари чегараси белгиланган.',
+      hint: '💡 Босинг: Ички назорат тизими (COSO) бўлимига ўтиш →'
     },
     "4": {
-      title: "4-ҚАВАТ: Ижро ва Минималлаштириш чоралари",
-      desc: "ВМҚ №279 бўйича хавфларни минималлаштириш чора-тадбирлари, амалга ошириш механизмлари ва масъул ижрочилар.",
-      hint: "💡 Босинг: ВМҚ №279 Хавфлар реестрига ўтиш →"
+      title: '4-ҚАВАТ: Ижро ва хавфларни камайтириш чоралари',
+      desc: 'ВМҚ №279 бўйича хавфларни камайтириш чора-тадбирлари, амалга ошириш механизмлари ва масъул ижрочилар.',
+      hint: '💡 Босинг: ВМҚ №279 Хавфлар реестрига ўтиш →'
     }
   };
+  
+  
+  
 
   function openNavAndTab(navText, tabText) {
     var navLinks = document.querySelectorAll(".navbar-nav a");
@@ -911,22 +978,37 @@ document.addEventListener("DOMContentLoaded", function() {
     }
   }
 
-  document.querySelectorAll(".pyr-tier").forEach(function(tier) {
-    tier.addEventListener("mouseenter", function() {
-      var id = this.getAttribute("data-tier");
+      var activePyrTier = "1";
+
+  function goPyrTarget(id) {
+    if (id === "2") openNavAndTab("Ички Таҳлил", "Хавфларни баҳолаш");
+    if (id === "3") openNavAndTab("Ички назорат тизими", null);
+    if (id === "4") openNavAndTab("Ички Таҳлил", "ВМҚ №279");
+  }
+
+  document.addEventListener("mouseover", function(e) {
+    var tier = e.target.closest(".pyr-tier");
+    if (tier) {
+      var id = tier.getAttribute("data-tier");
+      activePyrTier = id;
       if (pyrData[id]) {
         document.getElementById("pyr_title").textContent = pyrData[id].title;
-        document.getElementById("pyr_desc").textContent = pyrData[id].desc;
+        document.getElementById("pyr_desc").innerHTML = pyrData[id].desc;
         document.getElementById("pyr_hint").textContent = pyrData[id].hint;
       }
-    });
-    tier.addEventListener("click", function() {
-      var id = this.getAttribute("data-tier");
-      if (id === "2") openNavAndTab("Ички Таҳлил", "Хавфларни баҳолаш");
-      if (id === "3") openNavAndTab("Ички назорат тизими", null);
-      if (id === "4") openNavAndTab("Ички Таҳлил", "ВМҚ №279");
-    });
+    }
   });
+
+  document.addEventListener("click", function(e) {
+    var tier = e.target.closest(".pyr-tier");
+    if (tier) {
+      goPyrTarget(tier.getAttribute("data-tier"));
+    }
+    if (e.target.closest("#pyr_hint")) {
+      goPyrTarget(activePyrTier);
+    }
+  });
+
 
   var currentArg = 0;
   var argBtns = document.querySelectorAll(".arg-btn");
