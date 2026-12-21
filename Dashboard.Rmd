@@ -233,9 +233,36 @@ df_reg279 <- tibble(
   select(TR, Xavf_Kodi, Vazifa, Funksiya, Jarayon, Xavf_Turi, Toifa, Xavf_Tavsif,
          Tasir, Ehtimol, Ball, Daraja, Xavf_Egasi, Joriy_Nazorat, Chora, Mexanizm_279, Muddat, Masul_279)
 ```
+
+
 ```{r setup3, include=FALSE}
 
+sh_raci <- find_sheet("Асосий йўналишлар таркиби")
+raw_raci <- suppressMessages(read_excel(file_path, sheet = sh_raci, col_names = FALSE))
+hdr_raci <- head(which(apply(raw_raci, 1, function(r) any(grepl("Асосий йўналишлар таркиби", r, ignore.case = TRUE)))), 1)
+df_raci_raw <- suppressMessages(read_excel(file_path, sheet = sh_raci, skip = hdr_raci - 1))
+
+df_raci <- df_raci_raw %>%
+  rename(Tamoyil = 1) %>%
+  filter(!is.na(Tamoyil) & Tamoyil != "" & !grepl("Бошқарув", as.character(pull(., 2)))) %>%
+  mutate(
+    Tamoyil = trimws(as.character(Tamoyil)),
+    across(-Tamoyil, ~ifelse(is.na(.), "-", trimws(as.character(.))))
+  )
+
+is_komp_row <- apply(df_raci[, -1], 1, function(r) all(r == "-"))
+df_raci <- df_raci %>%
+  mutate(
+    Is_Header = ifelse(is_komp_row, "HDR", "ROW"),
+    Tamoyil = to_f(Tamoyil)
+  ) %>%
+  select(Is_Header, Tamoyil, everything())
+
+
 df_coso_full <- tibble(
+
+
+
   TR = to_f(1:17),
   Komponent = factor(c(
     rep("1. Назорат муҳити (Control Environment)", 5),
@@ -377,8 +404,11 @@ len_opt <- list(c(10, 20, 50, 100, 500, 1000, -1), list("10", "20", "50", "100",
 .time-kpi-sub { font-size: 10px; opacity: 0.92; font-weight: 600; }
 .time-kpi-foot { display: flex; justify-content: space-between; background: rgba(15,23,42,0.22); border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 700; }
 
-.vf-tree-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 5px 8px; height: 100%; overflow-y: auto; }
-.vf-group { margin-bottom: 4px; border: 1px solid #E2E8F0; border-radius: 6px; overflow: hidden; }
+.vf-tree-card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 6px 8px; height: 100%; max-height: 205px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.vf-search-box { width: 100%; padding: 4px 8px; border: 1px solid #CBD5E1; border-radius: 6px; font-size: 11.5px; margin-bottom: 4px; outline: none; position: sticky; top: 0; z-index: 5; background: #F8FAFC; }
+.vf-search-box:focus { border-color: #2563EB; background: #FFFFFF; }
+.vf-group { margin-bottom: 2px; border: 1px solid #E2E8F0; border-radius: 6px; overflow: hidden; flex-shrink: 0; }
+
 .vf-group:last-child { margin-bottom: 0; }
 .vf-parent { display: flex; justify-content: space-between; align-items: center; background: #F1F5F9; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #0F172A; cursor: pointer; gap: 8px; user-select: none; }
 .vf-parent:hover { background: #E2E8F0; }
@@ -398,16 +428,32 @@ len_opt <- list(c(10, 20, 50, 100, 500, 1000, -1), list("10", "20", "50", "100",
 .tab-content > .tab-pane { padding: 8px 10px 4px 10px !important; }
 .dataTables_wrapper { padding: 0 !important; margin: 0 !important; width: 100% !important; }
 .dataTables_scrollHead, .dataTables_scrollBody, table.dataTable { border-color: #E2E8F0 !important; }
-table.dataTable thead th, table.dataTable thead td, table.dataTable tbody td { border-bottom: 1px solid #E2E8F0 !important; border-right: 1px solid #F1F5F9 !important; vertical-align: top !important; }
+
+
+table.dataTable thead th, table.dataTable thead td, table.dataTable tbody td { 
+  border-bottom: 1px solid #E2E8F0 !important; 
+  border-right: 1px solid #F1F5F9 !important; 
+  vertical-align: middle !important; 
+  text-align: center !important; 
+}
+
+
 .coso-tasks-col { white-space: pre-line !important; line-height: 1.45 !important; }
 .dataTables_scrollHeadInner table.dataTable { border-bottom: 1px solid #CBD5E1 !important; }
 div.dt-buttons { margin-bottom: 4px !important; }
 .dataTables_filter { margin-bottom: 4px !important; }
-.dataTables_scrollBody { max-height: 64vh !important; height: 64vh !important; border-bottom: 1px solid #CBD5E1 !important; }
-.dataTables_info { padding-top: 6px !important; margin: 0 !important; }
-.dataTables_paginate { padding-top: 4px !important; margin: 0 !important; }
-.dataTables_length { float: right !important; margin: 4px 12px 0 0 !important; }
-.dataTables_length select { padding: 3px 6px; border-radius: 5px; border: 1px solid #CBD5E1; background: #FFFFFF; }
+.dataTables_scrollBody { max-height: 52vh !important; height: auto !important; border-bottom: 1px solid #CBD5E1 !important; padding-bottom: 18px !important; }
+
+
+
+
+
+.dataTables_info { float: left !important; padding-top: 8px !important; font-size: 12px !important; color: #475569 !important; }
+.dataTables_paginate { float: right !important; padding-top: 4px !important; }
+.dataTables_length { float: right !important; margin: 5px 15px 0 0 !important; font-size: 12px !important; font-weight: 600 !important; color: #0F172A !important; }
+.dataTables_length select { padding: 3px 8px; border-radius: 6px; border: 1.5px solid #3B82F6; background: #FFFFFF; font-weight: 700; cursor: pointer; }
+
+
 
 .selectize-dropdown { width: 460px !important; min-width: 320px !important; z-index: 99999 !important; box-shadow: 0 12px 28px rgba(0,0,0,0.22) !important; border: 1px solid #3B82F6 !important; border-radius: 6px !important; }
 .selectize-dropdown-content { max-height: 350px !important; }
@@ -420,11 +466,17 @@ div.dt-buttons { margin-bottom: 4px !important; }
 .pyramid-visual { flex: 0.85; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; height: 100%; }
 .pyr-tier { color: #FFFFFF; font-weight: 700; font-size: 11px; text-align: center; padding: 6px 10px; cursor: pointer; transition: all 0.2s ease; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; box-shadow: 0 2px 4px rgba(15,23,42,0.12); user-select: none; }
 .pyr-tier:hover { transform: translateY(-1px) scale(1.01); filter: brightness(1.08); }
-.pyr-t1 { width: 52%; background: linear-gradient(90deg, #0F172A, #1E293B); border-left: 4px solid #EF4444; }
-.pyr-t2 { width: 68%; background: linear-gradient(90deg, #1E3A8A, #2563EB); border-left: 4px solid #F59E0B; }
-.pyr-t3 { width: 84%; background: linear-gradient(90deg, #047857, #10B981); border-left: 4px solid #34D399; }
-.pyr-t4 { width: 100%; background: linear-gradient(90deg, #4338CA, #6366F1); border-left: 4px solid #A5B4FC; }
-.pyr-badge { background: rgba(255,255,255,0.2); padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+
+
+.pyr-t1 { width: 52%; background: linear-gradient(135deg, #1E1B4B 0%, #312E81 100%); border-left: 4px solid #F59E0B; box-shadow: 0 4px 10px rgba(30, 27, 75, 0.20); }
+.pyr-t2 { width: 68%; background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%); border-left: 4px solid #38BDF8; box-shadow: 0 4px 10px rgba(30, 58, 138, 0.18); }
+.pyr-t3 { width: 84%; background: linear-gradient(135deg, #0369A1 0%, #0EA5E9 100%); border-left: 4px solid #7DD3FC; box-shadow: 0 4px 10px rgba(3, 105, 161, 0.16); }
+.pyr-t4 { width: 100%; background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%); border-left: 4px solid #5EEAD4; box-shadow: 0 4px 10px rgba(15, 118, 110, 0.15); }
+
+
+
+.pyr-badge { background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(4px); padding: 2px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; white-space: nowrap; }
+
 
 .pyramid-info { flex: 1.4; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px 16px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
 .pyr-info-title { font-size: 16px; font-weight: 800; color: #0F172A; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -466,6 +518,33 @@ div.dt-buttons { margin-bottom: 4px !important; }
 .pyr-info-hint { font-size: 11px; font-weight: 700; color: #2563EB; cursor: pointer; display: inline-block; padding: 3px 8px; border-radius: 5px; background: #EFF6FF; border: 1px solid #BFDBFE; transition: all 0.15s ease; align-self: flex-start; }
 .pyr-info-hint:hover { background: #2563EB; color: #FFFFFF; }
 
+/* ИЧКИ ТАҲЛИЛ УМУМИЙ ФИЛЬТР ПАНЕЛИ */
+.drill-filter-bar { display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 1px solid #CBD5E1; border-left: 4px solid #2563EB; border-radius: 8px; padding: 7px 14px; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.drill-filter-lbl { font-size: 12.5px; font-weight: 800; color: #0F172A; white-space: nowrap; }
+.drill-filter-sel { min-width: 280px; max-width: 420px; padding: 5px 10px; border-radius: 6px; border: 1.5px solid #3B82F6; background: #F8FAFC; color: #0F172A; font-size: 12.5px; font-weight: 700; outline: none; cursor: pointer; }
+.drill-filter-reset { background: #E2E8F0; color: #334155; border: none; border-radius: 6px; padding: 5px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+.drill-filter-reset:hover { background: #CBD5E1; color: #0F172A; }
+
+#tbl_hourly_emp .dt-buttons { display: inline-flex !important; align-items: center !important; float: left !important; }
+#tbl_hourly_emp .dataTables_filter { float: right !important; margin-top: 2px !important; }
+
+
+
+/* ХАВФ МАТРИЦАСИ УЧУН СИГНАЛ (ЎЧИБ-ЁНИШ) АНИМАЦИЯСИ */
+@keyframes pulseAlertBox {
+  0%   { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); border-color: #EF4444; background-color: #FEF2F2; }
+  50%  { box-shadow: 0 0 22px 6px rgba(59, 130, 246, 0.85); border-color: #2563EB; background-color: #EFF6FF; }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); border-color: #CBD5E1; background-color: #FFFFFF; }
+}
+.highlight-pulse {
+  animation: pulseAlertBox 0.75s ease-in-out 3 !important;
+  border-radius: 10px !important;
+  transition: all 0.3s ease !important;
+}
+
+
+
+
 
 </style>
 Бошқарув панели (Executive) {data-icon="fa-tachometer-alt"}
@@ -494,7 +573,7 @@ htmltools::HTML(paste0(
 
 
 
-Row {data-height=148}
+Row {data-height=235}
 -----------------------------------------------------------------------
 
 ### Фаолиятга оид жараёнлар {data-width=180}
@@ -582,7 +661,12 @@ tree_html <- vapply(v_list, function(v_name) {
   )
 }, character(1))
 
-htmltools::HTML(paste0('<div class="vf-tree-card">', paste0(tree_html, collapse = ""), '</div>'))
+htmltools::HTML(paste0(
+  '<div class="vf-tree-card">',
+    '<input type="text" id="vf_search_inp" class="vf-search-box" placeholder="🔍 50–100 та вазифа/функция ичидан тезкор қидириш...">',
+    '<div id="vf_groups_wrap">', paste0(tree_html, collapse = ""), '</div>',
+  '</div>'
+))
 
 ```
 
@@ -627,26 +711,9 @@ plot_ly(df_emp, x = ~Xodim, y = ~Kunlik_Soat, type = "bar", name = "Кунлик
          margin = list(b = 60))
 ```
 
-Row {data-height=430}
+
+Row {data-height=410}
 -----------------------------------------------------------------------
-
-### COSO 5 та компоненти бўйича тизим етуклиги (Мақсадли vs Жорий)
-```{r}
-coso_df <- tibble(
-  Komponent = c("1. Назорат муҳити", "2. Хавфларни баҳолаш", "3. Назорат фаолияти", "4. Ахборот ва алоқа", "5. Мониторинг", "1. Назорат муҳити"),
-  Joriy = c(75, 80, 65, 60, 70, 75),
-  Maqsad = c(95, 95, 95, 90, 95, 95)
-)
-
-plot_ly(type = "scatterpolar", mode = "lines+markers", fill = "toself") %>%
-  add_trace(r = pull(coso_df, Maqsad), theta = pull(coso_df, Komponent), name = "Мақсадли ҳолат (2027)",
-            fillcolor = "rgba(59, 130, 246, 0.15)", line = list(color = "#3B82F6", dash = "dash")) %>%
-  add_trace(r = pull(coso_df, Joriy), theta = pull(coso_df, Komponent), name = "Пилот (Жорий)",
-            fillcolor = "rgba(16, 185, 129, 0.35)", line = list(color = "#10B981", width = 3)) %>%
-  layout(polar = list(radialaxis = list(visible = TRUE, range = c(0, 100))),
-         legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.18),
-         margin = list(t = 30, b = 60))
-```
 
 
 ### Тизимни жорий этишнинг 4 та асосий аргументи (Раҳбарият учун тақдимот)
@@ -669,24 +736,39 @@ args_list <- list(
     arg   = "Ходимлар ўртасида иш юкламаларининг тенг тақсимланмаслиги (11-хавф, балл: 5.46). Ички назорат тизими раҳбариятга қўшимча штат сўрамасдан, мавжуд ресурсларни адолатли ва самарали тақсимлаш имконини беради.",
     basis = "Вақт ва штатлар тақсимоти жадвали (№2-жадвал), COSO 5-тамойил"
   ),
+    list(
+    tab   = "3-аргумент: Кераксиз жараёнлар",
+    title = "3. Кераксиз, такрорланувчи ва қўшимча қиймат яратмайдиган жараёнларни қисқартириш",
+    fact  = "Амалдаги жараёнлар хатловдан ўтказилганда, бир-бирини такрорловчи ҳисоботлар йиғиш, ортиқча қоғозбозлик ва амалда самара бермайдиган жараёнлар аниқланади.",
+    arg   = "Ички назорат тизими ҳар бир жараённи «қиймат яратиш» нуқтаи назаридан фильтрлайди. Кераксиз ва такрорланувчи жараёнларни бекор қилиш ҳисобига ходимларнинг йиллик иш вақти (соатлари) тежалади ва асосий стратегик вазифаларга йўналтирилади.",
+    basis = "Жараёнлар реестри (№1-жадвал), Вақт ва штатлар таҳлили (№2-жадвал)"
+  ),
   list(
-    tab   = "3-аргумент: «Тўрт кўз» тамойили",
-    title = "3. “Тўрт кўз” тамойили (SoD) бузилиши хавфи",
+    tab   = "4-аргумент: Рақамлаштириш",
+    title = "4. Қўл меҳнатини қисқартириш: Автоматлаштириш ва рақамлаштириш салоҳияти",
+    fact  = paste0("Хавфларни баҳолаш жадвалида ", sum(as.character(pull(df_risk_full, M2_Avtomat)) == "3", na.rm = TRUE), " та жараён умуман автоматлашмаган (қўл меҳнати), яна ", sum(as.character(pull(df_risk_full, M2_Avtomat)) == "2", na.rm = TRUE), " таси эса қисман автоматлашган ҳолатда юритилмоқда."),
+    arg   = "Маълумотларни қўлда жамлаш, солиштириш ва свод-жадваллар тузиш жараёнларини рақамли платформаларга ўтказиш, интеграция асосида автоматик жамлаш/эълон қилиш асосида инсон омили туфайли юзага келадиган хатоларни 80–90% га камайтиради ва вақт сарфини кескин қисқартиради.",
+    basis = "Хавфларни баҳолаш жадвалида (2-омил: Автоматлашганлик даражаси), COSO 11-тамойил"
+  ),
+  list(
+    tab   = "5-аргумент: «Тўрт кўз» тамойили",
+    title = "5. “Тўрт кўз” тамойили (SoD) бузилиши хавфи",
     fact  = "Ваколатларни ажратиш (Segregation of Duties) бузилиши.",
     arg   = "Бир ходимда ҳам операцияни яратиш, ҳам тасдиқлаш, ҳам назорат қилиш ваколати йиғилиб қолиши коррупция ва бошқа хато-камчиликларнинг бош сабаби ҳисобланади. COSO тизими барча жараёнларда “тўрт кўз” тамойилини мажбурий қилади.",
     basis = "COSO 10-тамойил, Хавфлар реестри (41-хавф: 9.00 балл), Доимий назорат механизмлари (№1 ва №2)"
   ),
   list(
-    tab   = "4-аргумент: Тайёр модель",
-    title = "4. Тайёр масштабланувчи модель (Пилотдан — бутун Вазирликка)",
+    tab   = "6-аргумент: Тайёр модель",
+    title = "6. Тайёр масштабланувчи модель (Пилотдан — бутун Вазирликка)",
     fact  = paste0("Битта департамент мисолида ", nrow(df_proc), " та жараён, ", nrow(df_risk), " та хавф ва ", nrow(df_ctrl), " та назорат механизми тўлиқ рақамли матрицага солинди."),
     arg   = "Тизимни жорий этиш учун “нолдан” изланиш шарт эмас — тайёр методология, RACI матрица ва автоматлашган Dashboard аллақачон ишлаб чиқилган. Ушбу пилот лойиҳани Вазирликнинг барча 40 дан ортиқ таркибий бўлинмаларига татбиқ этиш лозим.",
     basis = "ВМҚ №446 (2025–2027-йиллар концепцияси), ВМҚ №279, Пилот модели"
   )
 )
 
+
 btns_html <- paste0(
-  sapply(1:4, function(i) {
+  sapply(1:6, function(i) {
     cls <- if (i == 1) "arg-btn active" else "arg-btn"
     paste0('<div class="', cls, '" data-idx="', i - 1, '">', args_list[[i]][["tab"]], '</div>')
   }),
@@ -694,7 +776,7 @@ btns_html <- paste0(
 )
 
 cards_html <- paste0(
-  sapply(1:4, function(i) {
+  sapply(1:6, function(i) {
     item <- args_list[[i]]
     disp <- if (i == 1) "flex" else "none"
     paste0(
@@ -717,6 +799,7 @@ cards_html <- paste0(
   collapse = ""
 )
 
+
 htmltools::HTML(paste0(
   '<div class="arg-panel">',
     '<div class="arg-nav">', btns_html, '</div>',
@@ -725,8 +808,59 @@ htmltools::HTML(paste0(
 ))
 
 ```
+
+Row {data-height=430}
+-----------------------------------------------------------------------
+
+
+
+### 1. Тизимни жорий этишдан олдин ва кейин (Раҳбарият учун қиёсий жадвал)
+```{r}
+df_compare <- tibble(
+  Mezon = c(
+    "1. Бошқарув ёндашуви",
+    "2. Низом ва реал иш мутаносиблиги",
+    "3. Ваколатлар тақсимоти (SoD)",
+    "4. Ходимлар иш юкламаси",
+    "5. Жараёнларнинг рақамлашганлиги",
+    "6. Хавфлар мониторинги"
+  ),
+  Eski_Holat = c(
+    "❌ Реактив (хато ва қонунбузилиш содир бўлгандан кейин текшириш)",
+    "❌ Қоғоздаги низом ва амалдаги 63 та жараён ўртасида узилиш мавжуд",
+    "❌ «Тўрт кўз» тамойили бузилиши хавфи юқори (9.00 балл — энг юқори хавф)",
+    "❌ Кескин дисбаланс: 5.18 соатдан 10.83 соатгача (қўшимча штат сўрашга олиб келади)",
+    "❌ Аксарият жараёнлар қўл меҳнати ва қоғоз шаклида юритилади",
+    "❌ Тарқоқ Excel жадваллар, раҳбарият учун ягона таҳлилий панель йўқ"
+  ),
+  COSO_Holat = c(
+    "✅ Превентив (хавфларни юзага келишидан олдин 14 та механизм орқали тўхтатиш)",
+    "✅ Барча 63 та жараён RACI (Т/Х/М) матрицаси орқали аниқ регламентга солинади",
+    "✅ Ижрочи, назоратчи ва тасдиқловчи ваколатлари қатъий ажратилади",
+    "✅ Мавжуд 7.51 штат ресурсини тенг тақсимлаш орқали ортиқча юклама бартараф этилади",
+    "✅ Босқичма-босқич автоматлаштириш ва ахборот тизимларига интеграция (ВМҚ №100)",
+    "✅ Real-time интерактив Dashboard (Пирамида модели) орқали 5 сонияда назорат"
+  )
+)
+
+datatable(
+  df_compare,
+  rownames = FALSE,
+  colnames = c("Баҳолаш мезони", "ЖОРИЙ ҲОЛАТ (COSO тизимисиз)", "КУТИЛАЁТГАН НАТИЖА (COSO жорий этилганда)"),
+  options = list(dom = "t", pageLength = 10, scrollY = "32vh")
+) %>%
+  formatStyle("Mezon", fontWeight = "bold", backgroundColor = "#F8FAFC") %>%
+  formatStyle("Eski_Holat", backgroundColor = "#FEF2F2", color = "#7F1D1D") %>%
+  formatStyle("COSO_Holat", backgroundColor = "#ECFDF5", color = "#064E3B", fontWeight = "600")
+```
+
 Ички Таҳлил (Drill-Down) {data-icon="fa-layer-group"}
 =======================================================================
+
+
+
+
+
 
 Row {.tabset data-height=900}
 -----------------------------------------------------------------------
@@ -738,49 +872,169 @@ datatable(df_proc, filter = "top", rownames = FALSE, extensions = "Buttons",
           options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "pdf", "print"), scrollX = TRUE, scrollY = "64vh"))
 ```
 
-### 2. Вақт ва Штатлар тақсимоти
+
+### 2. Соатбай таҳлил (таркибий бўлинмалар кесимида)
+```{r}
+df_hourly_clean <- tibble(
+  TR = to_f(pull(raw_time, TR_NUM)),
+  Vazifa = to_f(pull(raw_time, 2)),
+  Funksiya = to_f(pull(raw_time, 3)),
+  Qism = to_f(pull(raw_time, 4)),
+  Jarayon = to_f(pull(raw_time, 5)),
+  Birlik_Soat = to_f(round(suppressWarnings(as.numeric(pull(raw_time, 6))), 2)),
+  Takror = to_f(round(suppressWarnings(as.numeric(pull(raw_time, 7))), 2)),
+  Jami_Soat = to_f(round(suppressWarnings(as.numeric(pull(raw_time, 8))), 2))
+) %>%
+  left_join(df_proc %>% select(TR, Masul), by = "TR") %>%
+  select(TR, Masul, Vazifa, Funksiya, Qism, Jarayon, Birlik_Soat, Takror, Jami_Soat)
+
+datatable(
+  df_hourly_clean,
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  colnames = c(
+    "Т/р",
+    "Таркибий бўлинма (Масъул)",
+    "Вазифалар",
+    "Функциялар",
+    "Функциянинг таркибий қисмлари",
+    "Жараёнлар",
+    "Талаб этиладиган вақт (соатда)",
+    "Такрорланишлар сони",
+    "Жами талаб этиладиган вақт (соатда)"
+  ),
+  options = list(
+    pageLength = 20,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = "64vh"
+  )
+)
+```
+
+
+
+
+
+
+
+### 3. Соатбай таҳлил (ходимлар кесимида)
+```{r}
+raw_emp_dept <- raw_time %>%
+  transmute(TR = to_f(TR_NUM), Vazifa = pull(., 2), across(all_of(emp_cols))) %>%
+  left_join(df_proc %>% select(TR, Masul), by = "TR") %>%
+  mutate(
+    Masul = trimws(as.character(Masul)),
+    Vazifa = trimws(as.character(Vazifa)),
+    across(all_of(emp_cols), ~suppressWarnings(as.numeric(.)))
+  )
+
+make_hourly_df <- function(sub_df) {
+  emp_vazifa_tbl <- sub_df %>%
+    filter(!is.na(Vazifa) & Vazifa != "") %>%
+    group_by(Vazifa) %>%
+    summarise(across(all_of(emp_cols), sum, na.rm = TRUE), .groups = "drop") %>%
+    pivot_longer(-Vazifa, names_to = "Xodim", values_to = "V_Soat") %>%
+    mutate(Xodim = gsub(" учун вақт сарфи", "", Xodim)) %>%
+    pivot_wider(names_from = Vazifa, values_from = V_Soat, values_fill = 0)
+
+  sub_df %>%
+    summarise(across(all_of(emp_cols), sum, na.rm = TRUE)) %>%
+    pivot_longer(everything(), names_to = "Xodim", values_to = "Soat") %>%
+    mutate(
+      Xodim = gsub(" учун вақт сарфи", "", Xodim),
+      Yillik_Soat = round(Soat, 1),
+      Oylik_Soat  = round(Soat / 12, 1),
+      Kunlik_Soat = round(Soat / 220, 2),
+      Norma       = 8.0,
+      Farq_Soat   = round(Kunlik_Soat - 8.0, 2),
+      Yuklama_Pct = round((Kunlik_Soat / 8.0) * 100, 1),
+      Holat       = ifelse(Kunlik_Soat > 8.4, "Ортиқча юклама", ifelse(Kunlik_Soat < 7.2, "Кам юклама", "Меъёрда"))
+    ) %>%
+    select(Xodim, Yillik_Soat, Oylik_Soat, Kunlik_Soat, Norma, Farq_Soat, Yuklama_Pct, Holat) %>%
+    left_join(emp_vazifa_tbl, by = "Xodim")
+}
+
+df_hourly_all <- bind_rows(
+  make_hourly_df(raw_emp_dept) %>% mutate(Bolinma = "ALL"),
+  bind_rows(lapply(bolinmalar, function(b) {
+    make_hourly_df(raw_emp_dept %>% filter(Masul == b)) %>% mutate(Bolinma = b)
+  }))
+) %>%
+  select(Bolinma, everything())
+
+vazifa_names <- names(df_hourly_all)[-(1:9)]
+hourly_colnames <- c(
+  "Таркибий бўлинма", "Ходим", "Йиллик (соат)", "Ойлик ўртача (соат)", "Кунлик ўртача (соат)",
+  "Кунлик норма (соат)", "Фарқ (+/- соат)", "Юклама (%)", "Ҳолат",
+  paste0(vazifa_names, " (соат)")
+)
+
+opts_h <- paste0('<option value="', bolinmalar, '">', bolinmalar, '</option>', collapse = "")
+filter_html <- htmltools::HTML(paste0(
+  '<div id="hourly_inline_wrap" style="display:inline-flex; align-items:center; gap:8px; margin-left:18px; vertical-align:middle;">',
+    '<span style="font-size:12px; font-weight:700; color:#0F172A;"><i class="fa fa-building" style="color:#2563EB;"></i> Таркибий бўлинма:</span>',
+    '<select id="hourly_emp_dept_sel" style="padding:4px 8px; border-radius:6px; border:1.5px solid #3B82F6; background:#F8FAFC; color:#0F172A; font-size:12px; font-weight:700; max-width:320px; outline:none; cursor:pointer;">',
+      '<option value="ALL">Барча бўлинмалар (Умумий)</option>',
+      opts_h,
+    '</select>',
+  '</div>'
+))
+
+dt_hourly <- datatable(
+  df_hourly_all,
+  elementId = "tbl_hourly_emp",
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  colnames = hourly_colnames,
+  options = list(
+    pageLength = 20,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = "64vh",
+    columnDefs = list(list(visible = FALSE, searchable = TRUE, targets = 0)),
+    searchCols = list(list(search = "^ALL$", regex = TRUE), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  )
+) %>%
+  formatStyle(
+    "Holat",
+    backgroundColor = styleEqual(
+      c("Ортиқча юклама", "Меъёрда", "Кам юклама"),
+      c("#FEE2E2", "#D1FAE5", "#FEF3C7")
+    ),
+    fontWeight = "bold"
+  ) %>%
+  formatStyle(
+    "Farq_Soat",
+    color = styleInterval(c(-0.8, 0.4), c("#D97706", "#059669", "#DC2626")),
+    fontWeight = "bold"
+  )
+
+htmltools::tagList(filter_html, dt_hourly)
+```
+
+
+
+
+
+
+
+### 4. Вақт ва Штатлар тақсимоти
 ```{r}
 datatable(df_time, colnames = time_colnames, escape = FALSE, filter = "top", rownames = FALSE, extensions = "Buttons",
           options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh"))
 ```
 
-### 3. Хавфлар реестри (Баллар кесимида)
-```{r}
-risk_tbl <- df_risk %>%
-  mutate(Tasir = to_f(Tasir), Ehtimol = to_f(Ehtimol), Ball = to_f(Ball)) %>%
-  select(TR, Toifa, Vazifa, Funksiya, Masul, Turi, Jarayon, Xavf, Tasir, Ehtimol, Ball, Baho)
-dt_risk <- datatable(risk_tbl, filter = "top", rownames = FALSE, extensions = "Buttons",
-                     colnames = c("№", "Тоифа", "Вазифа", "Функция", "Масъул", "Тури", "Жараён", "Хавф тавсифи", "Таъсир", "Эҳтимол", "Балл", "Баҳо"),
-                     options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh"))
-formatStyle(dt_risk, "Baho",
-            backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
-            fontWeight = "bold")
-```
 
-### 4. Хавфларни баҳолаш (Тўлиқ матрица)
-```{r}
-risk_full_tbl <- df_risk_full %>%
-  mutate(across(c(Ball, Tasir, Ehtimol, W1, W2, W3, W4, W5, W6), to_f))
 
-dt_risk_full <- datatable(
-  risk_full_tbl, filter = "top", rownames = FALSE, extensions = "Buttons",
-  colnames = c(
-    "№", "Хавф тури", "Тури коди", "Хавф тоифаси", "Тоифа коди", "Ташкилий код",
-    "Хавф тартиб №", "Жараёндаги мавжуд хавфлар", "Хавф эгаси", "Хавф даражаси (Балл)",
-    "Хавф баҳоси", "Таъсири", "Эҳтимоли",
-    "1. Ташкилот назорати", "Вазн 1", "2. Автоматлашганлиги", "Вазн 2",
-    "3. НҲҲдаги бўшлиқлар", "Вазн 3", "4. Йиллик такрорланиш", "Вазн 4",
-    "5. Минималлаштириш чораси", "Вазн 5", "6. Функция ўтказилиши", "Вазн 6"
-  ),
-  options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh")
-)
 
-formatStyle(dt_risk_full, "Baho",
-            backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
-            fontWeight = "bold")
-```
-
-### 5. Хавфлар реестри (ВМҚ №279 шакли)
+### 5. Хавфлар реестри (назорат механизми + хавфларни камайтириш)
 ```{r}
 dt_reg279 <- datatable(
   df_reg279, filter = "top", rownames = FALSE, extensions = "Buttons",
@@ -800,12 +1054,241 @@ formatStyle(dt_reg279, "Daraja",
             fontWeight = "bold")
 ```
 
-### 6. Доимий назорат механизмлари (14)
+
+
+
+
+### 6. Хавфлар реестри (ВМҚ-279 шаклида)
+```{r}
+turi_kod_raw <- trimws(as.character(pull(raw_risk, 3)))
+turi_nom_raw <- trimws(as.character(pull(raw_risk, 2)))
+toifa_kod_raw <- sprintf("%02d", suppressWarnings(as.numeric(pull(raw_risk, 5))))
+toifa_kod_raw <- ifelse(toifa_kod_raw == "NA", trimws(as.character(pull(raw_risk, 5))), toifa_kod_raw)
+toifa_nom_raw <- trimws(as.character(pull(raw_risk, 4)))
+tashkiliy_raw <- trimws(as.character(pull(raw_risk, 6)))
+tartib_raw <- sprintf("%04d", suppressWarnings(as.numeric(pull(raw_risk, 7))))
+tartib_raw <- ifelse(tartib_raw == "NA", trimws(as.character(pull(raw_risk, 7))), tartib_raw)
+
+turi_html <- paste0(
+  '<span title="', turi_kod_raw, ' — ', turi_nom_raw, '" ',
+  'style="cursor:help; font-weight:800; color:#1E3A8A; border-bottom:1.5px dashed #3B82F6; padding:2px 6px;">',
+  turi_kod_raw, '</span>'
+)
+
+toifa_html <- paste0(
+  '<span title="', toifa_kod_raw, ' — ', toifa_nom_raw, '" ',
+  'style="cursor:help; font-weight:800; color:#1E3A8A; border-bottom:1.5px dashed #3B82F6; padding:2px 6px;">',
+  toifa_kod_raw, '</span>'
+)
+
+df_vmq279_exact <- tibble(
+  Xavf_Turi_Kod  = turi_html,
+  Xavf_Toifa_Kod = toifa_html,
+  Tashkiliy_Kod  = to_f(tashkiliy_raw),
+  Tartib_Raqam   = to_f(tartib_raw),
+  Xavf_Nomi      = to_f(pull(raw_risk, 8)),
+  Xavf_Darajasi  = to_f(round(suppressWarnings(as.numeric(pull(raw_risk, 10))), 2)),
+  Xavf_Bahosi    = factor(trimws(as.character(pull(raw_risk, 11))), levels = c("Юқори", "Ўрта", "Паст")),
+  Xavf_Egasi     = to_f(pull(raw_risk, 9))
+)
+
+dt_vmq279 <- datatable(
+  df_vmq279_exact,
+  escape = FALSE,
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  colnames = c(
+    "Хавф тури* (x)",
+    "Хавф тоифаси* (xx)",
+    "Ташкилий тасниф** (xxx)",
+    "Хавф тартиб рақами (xxxx)",
+    "Хавф номи (хавф тавсифи)",
+    "Хавф даражаси*** (қиймати)",
+    "Хавф баҳоси (юқори, ўрта, паст)",
+    "Хавф эгаси"
+  ),
+  options = list(
+    pageLength = -1,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = "52vh"
+  )
+)
+
+formatStyle(
+  dt_vmq279,
+  "Xavf_Bahosi",
+  backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
+  fontWeight = "bold"
+)
+```
+
+
+
+
+
+
+
+### 7. Хавфларни баҳолаш (Тўлиқ матрица)
+```{r}
+fmt_m <- function(vals, title_txt, c1, c2, c3) {
+  v <- trimws(as.character(vals))
+  m_desc <- ifelse(v == "1", paste0("1 балл — ", c1),
+            ifelse(v == "2", paste0("2 балл — ", c2),
+            ifelse(v == "3", paste0("3 балл — ", c3), "Баҳоланмаган")))
+  tip <- paste0(title_txt, "&#10;Танланган мезон: ", m_desc,
+                "&#10;&#10;Мезонлар шкаласи:&#10;• 1 — ", c1,
+                "&#10;• 2 — ", c2,
+                "&#10;• 3 — ", c3)
+  paste0('<span title="', tip, '" style="cursor:help; font-weight:800; color:#1E3A8A; border-bottom:1.5px dashed #3B82F6; padding:2px 6px;">', v, '</span>')
+}
+
+risk_full_tbl <- df_risk_full %>%
+  mutate(
+    across(c(Ball, Tasir, Ehtimol, W1, W2, W3, W4, W5, W6), to_f),
+    M1_Nazorat = fmt_m(M1_Nazorat, "1-омил: Ташкилот ички назорати мавжудлиги (Вазн: 0.40)",
+                       "Назорат механизми тўлиқ мавжуд ва самарали ишлайди",
+                       "Назорат қисман мавжуд, айрим бўшлиқлар бор",
+                       "Назорат механизми умуман мавжуд эмас"),
+    M2_Avtomat = fmt_m(M2_Avtomat, "2-омил: Жараённинг автоматлашганлик даражаси (Вазн: 0.30)",
+                       "Жараён тўлиқ автоматлашган (инсон омили минимал)",
+                       "Қисман автоматлашган (аралаш тартибда)",
+                       "Автоматлашмаган (қўл меҳнати ва қоғоз шаклида)"),
+    M3_NHH = fmt_m(M3_NHH, "3-омил: НҲҲлардаги бўшлиқлар ва зиддиятлар (Вазн: 0.30)",
+                   "Қонунчилик ва ички ҳужжатларда бўшлиқ мавжуд эмас",
+                   "Айрим ноаниқликлар ёки талқин фарқлари мавжуд",
+                   "Жиддий ҳуқуқий бўшлиқ ёки зиддият мавжуд"),
+    M4_Takror = fmt_m(M4_Takror, "4-омил: Жараённинг йиллик такрорланиш частотаси (Вазн: 0.25)",
+                      "Кам такрорланади (йилига 1–4 марта)",
+                      "Ўртача такрорланади (ойлик / чораклик)",
+                      "Мунтазам такрорланади (кунлик / ҳафталик)"),
+    M5_Chora = fmt_m(M5_Chora, "5-омил: Хавфни минималлаштириш чоралари ҳолати (Вазн: 0.40)",
+                     "Чора-тадбирлар ишлаб чиқилган ва тўлиқ жорий этилган",
+                     "Чоралар режалаштирилган, лекин ижроси тўлиқ эмас",
+                     "Минималлаштириш чоралари умуман кўрилмаган"),
+    M6_Otkazish = fmt_m(M6_Otkazish, "6-омил: Функциянинг бошқа субъектларга ўтказилиши (Вазн: 0.35)",
+                        "Функция тўлиқ ички назорат остида бажарилади",
+                        "Айрим босқичлар ташқи/бошқа бўлинмаларга боғлиқ",
+                        "Аутсорсинг ёки ташқи субъектлар иштироки юқори")
+  )
+
+hdr_m1 <- '<span title="1-омил: Ташкилотда мазкур жараён бўйича ички назорат тизимининг мавжудлиги ва самарадорлиги (Вазн: 0.40)&#10;• 1 — Назорат механизми тўлиқ мавжуд ва самарали ишлайди&#10;• 2 — Назорат қисман мавжуд, айрим бўшлиқлар бор&#10;• 3 — Назорат механизми умуман мавжуд эмас" style="cursor:help; border-bottom:1.5px dashed #2563EB;">1. Ташкилотда ички назорат тизимининг мавжудлиги</span>'
+
+hdr_m2 <- '<span title="2-омил: Жараённинг автоматлашганлик ва рақамлашганлик даражаси (Вазн: 0.30)&#10;• 1 — Жараён тўлиқ автоматлашган (инсон омили минимал)&#10;• 2 — Қисман автоматлашган (аралаш тартибда)&#10;• 3 — Автоматлашмаган (қўл меҳнати ва қоғоз шаклида)" style="cursor:help; border-bottom:1.5px dashed #2563EB;">2. Жараённинг автоматлашганлик даражаси</span>'
+
+hdr_m3 <- '<span title="3-омил: Жараённи тартибга солувчи норматив-ҳуқуқий ҳужжатлардаги (НҲҲ) бўшлиқлар ва зиддиятлар (Вазн: 0.30)&#10;• 1 — Қонунчилик ва ички ҳужжатларда бўшлиқ мавжуд эмас&#10;• 2 — Айрим ноаниқликлар ёки талқин фарқлари мавжуд&#10;• 3 — Жиддий ҳуқуқий бўшлиқ ёки зиддият мавжуд" style="cursor:help; border-bottom:1.5px dashed #2563EB;">3. Норматив-ҳуқуқий ҳужжатлардаги бўшлиқлар ва зиддиятлар</span>'
+
+hdr_m4 <- '<span title="4-омил: Жараённинг йил давомида такрорланиш частотаси (Вазн: 0.25)&#10;• 1 — Кам такрорланади (йилига 1–4 марта)&#10;• 2 — Ўртача такрорланади (ойлик / чораклик)&#10;• 3 — Мунтазам такрорланади (кунлик / ҳафталик)" style="cursor:help; border-bottom:1.5px dashed #2563EB;">4. Жараённинг йиллик такрорланиш частотаси</span>'
+
+hdr_m5 <- '<span title="5-омил: Хавфни минималлаштириш чора-тадбирларининг ишлаб чиқилганлиги ва жорий этилганлик ҳолати (Вазн: 0.40)&#10;• 1 — Чора-тадбирлар ишлаб чиқилган ва тўлиқ жорий этилган&#10;• 2 — Чоралар режалаштирилган, лекин ижроси тўлиқ эмас&#10;• 3 — Минималлаштириш чоралари умуман кўрилмаган" style="cursor:help; border-bottom:1.5px dashed #2563EB;">5. Хавфни минималлаштириш чора-тадбирларининг ҳолати</span>'
+
+hdr_m6 <- '<span title="6-омил: Жараён/функциянинг бошқа таркибий бўлинмалар ёки ташқи субъектларга ўтказилиши (Вазн: 0.35)&#10;• 1 — Функция тўлиқ ички назорат остида бажарилади&#10;• 2 — Айрим босқичлар ташқи/бошқа бўлинмаларга боғлиқ&#10;• 3 — Аутсорсинг ёки ташқи субъектлар иштироки юқори" style="cursor:help; border-bottom:1.5px dashed #2563EB;">6. Функциянинг бошқа субъектларга ўтказилиши</span>'
+
+
+
+dt_risk_full <- datatable(
+  risk_full_tbl, escape = FALSE, filter = "top", rownames = FALSE, extensions = "Buttons",
+  colnames = c(
+    "№", "Хавф тури", "Тури коди", "Хавф тоифаси", "Тоифа коди", "Ташкилий код",
+    "Хавф тартиб №", "Жараёндаги мавжуд хавфлар", "Хавф эгаси", "Хавф даражаси (Балл)",
+    "Хавф баҳоси", "Таъсири", "Эҳтимоли",
+    hdr_m1, "Вазн 1", hdr_m2, "Вазн 2",
+    hdr_m3, "Вазн 3", hdr_m4, "Вазн 4",
+    hdr_m5, "Вазн 5", hdr_m6, "Вазн 6"
+  ),
+  options = list(pageLength = -1, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "pdf", "print"), scrollX = TRUE, scrollY = "52vh")
+)
+
+formatStyle(dt_risk_full, "Baho",
+            backgroundColor = styleEqual(c("Юқори", "Ўрта", "Паст"), c("#FEE2E2", "#FEF3C7", "#D1FAE5")),
+            fontWeight = "bold")
+```
+
+
+
+
+
+
+### 8. Доимий назорат механизмлари (14)
 ```{r}
 datatable(df_ctrl, filter = "top", rownames = FALSE, extensions = "Buttons",
           colnames = c("№", "Назорат механизми", "Моҳияти", "Қамраб олинадиган хавфлар"),
           options = list(pageLength = 20, lengthMenu = len_opt, dom = "Bfrtlip", buttons = c("excel", "print"), scrollX = TRUE, scrollY = "64vh"))
 ```
+
+
+### 9. Касбий ривожланиш ва малака ошириш режаси
+```{r}
+sh_prof <- find_sheet("Касбий ривожланиш")
+if (is.null(sh_prof)) sh_prof <- find_sheet("Малака ошириш")
+if (is.null(sh_prof)) sh_prof <- find_sheet("ўқитиш")
+
+raw_prof <- suppressMessages(read_excel(file_path, sheet = sh_prof, col_names = FALSE))
+hdr_prof <- head(which(apply(raw_prof, 1, function(r) {
+  any(grepl("йўналиш|мавзу|ходим|муддат|№|т/р", r, ignore.case = TRUE))
+})), 1)
+if (length(hdr_prof) == 0) hdr_prof <- 1
+
+df_prof_xl <- suppressMessages(read_excel(file_path, sheet = sh_prof, skip = hdr_prof - 1)) %>%
+  select(where(~!all(is.na(.)))) %>%
+  filter(!if_all(everything(), is.na)) %>%
+  mutate(across(everything(), to_f))
+
+datatable(
+  df_prof_xl,
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  options = list(
+    pageLength = -1,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = "52vh"
+  )
+)
+```
+
+### 10. Ҳисоботлар рўйхати
+```{r}
+sh_rep <- grep("ҳисобот", sheets, ignore.case = TRUE, value = TRUE)[1]
+if (is.na(sh_rep)) sh_rep <- find_sheet("Ҳисоботлар рўйхати")
+
+raw_rep <- suppressMessages(read_excel(file_path, sheet = sh_rep, col_names = FALSE))
+hdr_rep <- head(which(apply(raw_rep, 1, function(r) {
+  any(grepl("ҳисобот|ҳужжат|даврийлик|муддат|қабул|№|т/р", r, ignore.case = TRUE))
+})), 1)
+if (length(hdr_rep) == 0) hdr_rep <- 1
+
+df_rep_xl <- suppressMessages(read_excel(file_path, sheet = sh_rep, skip = hdr_rep - 1)) %>%
+  select(where(~!all(is.na(.)))) %>%
+  filter(!if_all(everything(), is.na)) %>%
+  mutate(across(everything(), to_f))
+
+datatable(
+  df_rep_xl,
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  options = list(
+    pageLength = -1,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = "52vh"
+  )
+)
+```
+
+
+
+
+
 Ички назорат тизими {data-icon="fa-shield-alt"}
 =======================================================================
 
@@ -840,10 +1323,10 @@ htmltools::HTML(paste0(
 ))
 ```
 
-Row {data-height=820}
+Row {.tabset data-height=820}
 -----------------------------------------------------------------------
 
-### COSO компонентлари, 17 тамойили ва ҳар бир тамойил доирасида бажариладиган ишлар рўйхати
+### 1. COSO 17 тамойили ва бажариладиган ишлар рўйхати
 ```{r}
 
 dt_coso <- datatable(
@@ -895,8 +1378,112 @@ formatStyle(
 )
 ```
 
+
+### 2. Жавобгарликлар матрицаси
+```{r}
+raci_names <- c("Тури", "Тамойил / Компонент номи", names(df_raci)[-(1:2)])
+
+dt_raci <- datatable(
+  df_raci,
+  filter = "top",
+  rownames = FALSE,
+  extensions = "Buttons",
+  colnames = raci_names,
+  
+  
+  
+  
+ options = list(
+    pageLength = -1,
+    lengthMenu = len_opt,
+    dom = "Bfrtlip",
+    buttons = c("excel", "pdf", "print"),
+    scrollX = TRUE,
+    scrollY = FALSE,
+    ordering = FALSE,
+    columnDefs = list(
+      list(visible = FALSE, targets = 0),
+      list(width = "300px", targets = 1)
+    ),
+    initComplete = JS(
+      "function(settings, json) {",
+      "  var legendHtml = '<div style=\"display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; margin-left:14px; vertical-align:middle; font-size:11.5px;\">' +",
+      "    '<span style=\"font-weight:800; color:#0F172A;\">Шартли белгилар:</span>' +",
+      "    '<span style=\"background:#FEE2E2; color:#991B1B; font-weight:800; padding:2px 8px; border-radius:5px; border:1px solid #FCA5A5;\">Т — Тасдиқлайди / Назорат қилади</span>' +",
+      "    '<span style=\"background:#DBEAFE; color:#1E40AF; font-weight:800; padding:2px 8px; border-radius:5px; border:1px solid #93C5FD;\">М — Масъул (Бевосита ижрочи)</span>' +",
+      "    '<span style=\"background:#FEF3C7; color:#92400E; font-weight:800; padding:2px 8px; border-radius:5px; border:1px solid #FCD34D;\">Х — Хабардор / Иштирок этади</span>' +",
+      "  '</div>';",
+      "  jQuery(this.api().table().container()).find('.dt-buttons').append(legendHtml);",
+      "}"
+    ),
+    rowCallback = JS(
+      "function(row, data) {",
+      "  if (data[0] === 'HDR') {",
+      "    jQuery(row).css({'background-color': '#1E293B', 'color': '#FFFFFF'});",
+      "    jQuery('td', row).css({'background-color': '#1E293B', 'color': '#FFFFFF', 'border-right': 'none', 'font-weight': '800', 'font-size': '13px'});",
+      "    jQuery('td:gt(0)', row).html('');",
+      "    jQuery('td:eq(0)', row).css({'white-space': 'nowrap', 'overflow': 'visible', 'text-align': 'left', 'padding-left': '14px'});",
+      "  }",
+      "}"
+    )
+  )
+)
+
+raci_cols <- names(df_raci)[-(1:2)]
+formatStyle(
+  dt_raci,
+  raci_cols,
+  backgroundColor = styleEqual(c("Т", "М", "Х"), c("#FEE2E2", "#DBEAFE", "#FEF3C7")),
+  color = styleEqual(c("Т", "М", "Х"), c("#991B1B", "#1E40AF", "#92400E")),
+  fontWeight = "bold",
+  textAlign = "center"
+)
+```
+
+### 3. COSO 5 та компоненти бўйича тизим етуклиги (Мақсадли vs жорий)
+```{r}
+coso_df <- tibble(
+  Komponent = c("1. Назорат муҳити", "2. Хавфларни баҳолаш", "3. Назорат фаолияти", "4. Ахборот ва алоқа", "5. Мониторинг", "1. Назорат муҳити"),
+  Joriy = c(75, 80, 65, 60, 70, 75),
+  Maqsad = c(95, 95, 95, 90, 95, 95)
+)
+
+plot_ly(type = "scatterpolar", mode = "lines+markers", fill = "toself") %>%
+  add_trace(r = pull(coso_df, Maqsad), theta = pull(coso_df, Komponent), name = "Мақсадли ҳолат (2027)",
+            fillcolor = "rgba(59, 130, 246, 0.15)", line = list(color = "#3B82F6", dash = "dash")) %>%
+  add_trace(r = pull(coso_df, Joriy), theta = pull(coso_df, Komponent), name = "Пилот (жорий)",
+            fillcolor = "rgba(16, 185, 129, 0.35)", line = list(color = "#10B981", width = 3)) %>%
+  layout(polar = list(radialaxis = list(visible = TRUE, range = c(0, 100))),
+         legend = list(orientation = "h", x = 0.5, xanchor = "center", y = -0.15),
+         margin = list(t = 40, b = 60))
+```
+
 <script>
 document.addEventListener("DOMContentLoaded", function() {
+
+
+ var hWrap = document.getElementById("hourly_inline_wrap");
+  var hDeptSel = document.getElementById("hourly_emp_dept_sel");
+  var hTblWrap = document.getElementById("tbl_hourly_emp");
+
+  if (hWrap && hDeptSel && hTblWrap) {
+    var dtButtons = hTblWrap.querySelector(".dt-buttons");
+    if (dtButtons) {
+      dtButtons.appendChild(hWrap);
+    }
+
+    hDeptSel.addEventListener("change", function() {
+      var val = this.value;
+      if (window.jQuery && window.jQuery.fn.dataTable) {
+        var tbl = window.jQuery("#tbl_hourly_emp table.dataTable").DataTable();
+        tbl.column(0).search("^" + val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "$", true, false).draw();
+      }
+    });
+  }
+
+
+
+
 
   // КИРИШ ПАРОЛИ (Паролни ўзингиз хоҳлаганга ўзгартиринг: "2027")
   var SECRET_PASS = "2027";
@@ -960,7 +1547,7 @@ document.addEventListener("DOMContentLoaded", function() {
   
   
 
-  function openNavAndTab(navText, tabText) {
+ function openNavAndTab(navText, tabText) {
     var navLinks = document.querySelectorAll(".navbar-nav a");
     navLinks.forEach(function(link) {
       if (link.textContent.indexOf(navText) !== -1) link.click();
@@ -969,22 +1556,47 @@ document.addEventListener("DOMContentLoaded", function() {
       setTimeout(function() {
         var tabLinks = document.querySelectorAll(".nav-tabs a");
         tabLinks.forEach(function(t) {
-          if (t.textContent.indexOf(tabText) !== -1) t.click();
+          if (t.textContent.indexOf(tabText) !== -1) {
+            t.click();
+            if (window.jQuery) window.jQuery(t).tab("show");
+          }
         });
-        if (window.jQuery && window.jQuery.fn.dataTable) {
-          window.jQuery.fn.dataTable.tables({ visible: true, api: true }).columns.adjust().draw();
-        }
-      }, 90);
+        setTimeout(function() {
+          if (window.jQuery && window.jQuery.fn.dataTable) {
+            window.jQuery.fn.dataTable.tables({ visible: true, api: true }).columns.adjust().draw();
+          }
+        }, 120);
+      }, 220);
     }
   }
 
-      var activePyrTier = "1";
+  var activePyrTier = "1";
 
   function goPyrTarget(id) {
-    if (id === "2") openNavAndTab("Ички Таҳлил", "Хавфларни баҳолаш");
+    if (id === "1") {
+      var riskCard = document.querySelector(".risk-stack-card");
+      var matrixChart = document.querySelector(".plotly.html-widget");
+      var matrixBox = matrixChart ? matrixChart.closest(".chart-wrapper") : null;
+
+      if (matrixBox) {
+        matrixBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        matrixBox.classList.remove("highlight-pulse");
+        void matrixBox.offsetWidth;
+        matrixBox.classList.add("highlight-pulse");
+      }
+      if (riskCard) {
+        riskCard.classList.remove("highlight-pulse");
+        void riskCard.offsetWidth;
+        riskCard.classList.add("highlight-pulse");
+      }
+    }
+    if (id === "2") openNavAndTab("Ички Таҳлил", "7. Хавфларни баҳолаш");
     if (id === "3") openNavAndTab("Ички назорат тизими", null);
-    if (id === "4") openNavAndTab("Ички Таҳлил", "ВМҚ №279");
+    if (id === "4") openNavAndTab("Ички Таҳлил", "6. Хавфлар реестри");
   }
+  
+  
+  
 
   document.addEventListener("mouseover", function(e) {
     var tier = e.target.closest(".pyr-tier");
@@ -1040,8 +1652,24 @@ document.addEventListener("DOMContentLoaded", function() {
     b.addEventListener("click", function() { showArg(currentArg + 1); });
   });
 
+    var vfInp = document.getElementById("vf_search_inp");
+  if (vfInp) {
+    vfInp.addEventListener("input", function() {
+      var q = this.value.toLowerCase().trim();
+      document.querySelectorAll("#vf_groups_wrap .vf-group").forEach(function(grp) {
+        var txt = grp.textContent.toLowerCase();
+        var match = (q === "" || txt.indexOf(q) !== -1);
+        grp.style.display = match ? "block" : "none";
+        var ch = grp.querySelector(".vf-children");
+        if (ch && q !== "" && match) ch.style.display = "block";
+        if (ch && q === "") ch.style.display = "none";
+      });
+    });
+  }
+
   document.addEventListener("click", function(e) {
     var hdr = e.target.closest(".vf-parent");
+
     if (hdr) {
       var box = hdr.nextElementSibling;
       var arrow = hdr.querySelector(".vf-arrow");
