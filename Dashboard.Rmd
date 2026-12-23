@@ -5,11 +5,7 @@ output:
     orientation: rows
     vertical_layout: scroll
     self_contained: false
-    mathjax: null
-    code_folding: none
-
-
-    
+    lib_dir: libs
     theme:
       version: 4
       bg: "#F4F6F9"
@@ -19,6 +15,7 @@ output:
       base_font:
         google: Inter
 ---
+
 
 
 ```{r setup1, include=FALSE}
